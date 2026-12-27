@@ -1,4 +1,4 @@
-var CACHE = "chess-review-v1";
+var CACHE = "chess-review-v2";
 var CORE = ["./", "index.html", "chess.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
             "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm"];
 

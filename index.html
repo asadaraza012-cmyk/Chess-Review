@@ -178,6 +178,22 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 .r-won { color: var(--c-best); } .r-lost { color: var(--c-blunder); } .r-draw { color: var(--muted); }
 .note { color: var(--muted); font-size: .85rem; margin-top: 12px; line-height: 1.45; }
 .note a { color: inherit; }
+.coach {
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; font-size: .95rem; line-height: 1.5;
+  background: color-mix(in srgb, var(--text) 8%, transparent); border-left: 4px solid var(--c-best);
+  max-height: 14em; overflow-y: auto;
+}
+.coachhead { font-weight: 800; margin-bottom: 2px; }
+.coach p { margin: 6px 0 0; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 700; margin-left: 8px; vertical-align: middle; }
+.chip.strength { background: var(--c-best); color: #fff; }
+.chip.weak { background: var(--c-mistake); color: #16262b; }
+.chip.solid, .chip.nodata { background: color-mix(in srgb, var(--text) 18%, transparent); color: var(--text); }
+.skill { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.skill small { display: block; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+#coachOut h3 { margin: 14px 0 4px; }
+#coachOut ul, #coachOut ol { margin: 4px 0 8px 18px; padding: 0; line-height: 1.5; font-size: .92rem; }
+#coachOut p { font-size: .92rem; line-height: 1.5; margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -192,6 +208,10 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 
   <div class="layout">
     <section class="left">
+      <div class="coach" id="coach" aria-live="polite">
+        <div class="coachhead" id="coachHead">Coach</div>
+        <div id="coachBody"></div>
+      </div>
       <div class="stage" id="stage">
         <div id="bar" aria-hidden="true"><div id="fill"></div></div>
         <div class="bw">
@@ -230,6 +250,15 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 
       <div id="summary"></div>
       <div id="listBox"></div>
+
+      <h2>Your coach</h2>
+      <div class="row">
+        <select id="coachSide" aria-label="Which side you played" style="width:46%"><option value="w">I played White</option><option value="b">I played Black</option></select>
+        <button id="bBatch" class="ghost">Review my last 5 games</button>
+      </div>
+      <p id="coachMsg" class="msg"></p>
+      <div id="coachOut"></div>
+      <div class="row" style="margin-top:8px"><button id="bCoachClear" class="ghost small">Clear coach history</button></div>
 
       <h2>Moves</h2>
       <div id="moves"></div>
@@ -307,6 +336,8 @@ var labelsReady = false, analysing = false, runId = 0;
 var ply = 0, flipped = false, vari = null;
 var names = { w: "White", b: "Black" }, elos = { w: "", b: "" }, resultText = "*", currentPGN = "";
 var lastStats = null, listSel = null;
+var clocks = null, gameId = "", pick = { sq: null, targets: [] };
+function clearPick() { pick = { sq: null, targets: [] }; }
 
 /* =====================================================================
    READING A GAME
@@ -314,7 +345,8 @@ var lastStats = null, listSel = null;
 var lastError = "", lastNote = "";
 function loadPGN(text) {
   lastError = ""; lastNote = "";
-  var header = {};
+  var header = {}, clk = [];
+  text.replace(/\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g, function (_, h, mi, s) { clk.push(+h * 3600 + +mi * 60 + +s); return ""; });
   var body = text.replace(/\r\n?/g, "\n")
     .replace(/\[(\w+)\s+"([^"]*)"\s*\]/g, function (_, k, v) { header[k] = v; return " "; })
     .replace(/\{[^}]*\}/g, " ").replace(/;[^\n]*/g, " ")
@@ -333,14 +365,14 @@ function loadPGN(text) {
     list.push(m); snaps.push(g.fen());
   }
   if (!list.length) { lastError = "Couldn\u2019t play the first move \u201c" + tokens[0] + "\u201d. Check that this is a chess PGN."; return null; }
-  return { moves: list, fens: snaps, header: header };
+  return { moves: list, fens: snaps, header: header, clocks: (clk.length === list.length ? clk : null) };
 }
 
 function setGame(text, auto) {
   var res = loadPGN(text), msg = $("msg");
   if (!res) { msg.className = "msg err"; msg.textContent = lastError || "Couldn\u2019t read that game."; return false; }
   stopAnalysis(true);
-  moves = res.moves; fens = res.fens; evals = []; checked = {}; swingCache = {};
+  moves = res.moves; fens = res.fens; evals = []; checked = {}; swingCache = {}; clocks = res.clocks; clearPick();
   labelsReady = false; vari = null; ply = 0; listSel = null; lastStats = null;
   names = { w: res.header.White || "White", b: res.header.Black || "Black" };
   elos = { w: res.header.WhiteElo || "", b: res.header.BlackElo || "" };
@@ -348,6 +380,9 @@ function setGame(text, auto) {
   $("players").textContent = names.w + " vs " + names.b + (res.header.Result ? " \u00b7 " + res.header.Result : "");
   msg.className = "msg"; msg.textContent = "Loaded " + moves.length + " moves." + lastNote;
   currentPGN = minimalPGN();
+  gameId = hashStr(currentPGN);
+  var uname = ($("impUser").value || "").trim().toLowerCase();
+  if (uname) { if (names.w.toLowerCase() === uname) $("coachSide").value = "w"; else if (names.b.toLowerCase() === uname) $("coachSide").value = "b"; }
   $("shareMsg").textContent = "";
   buildMoveList(); refreshLabels(); render();
   if (auto) requestAnalysis();
@@ -389,7 +424,7 @@ function addNum(box, text) {
 }
 $("moves").addEventListener("click", function (e) {
   var p = e.target.dataset && e.target.dataset.ply;
-  if (p) { vari = null; ply = +p; render(); }
+  if (p) go(+p);
 });
 
 /* =====================================================================
@@ -419,12 +454,9 @@ function render() {
       div.className = "sq " + ((file + rank) % 2 === 0 ? "d" : "l");
       if (last && (name === last.from || name === last.to)) div.classList.add("last");
       if (name === chk) div.classList.add("chk");
-      if (vari) {
-        div.dataset.sq = name;
-        div.addEventListener("click", onVariTap);
-        if (name === vari.sel) div.classList.add("pick");
-        if (vari.targets.indexOf(name) !== -1) div.classList.add(piece ? "cap" : "dot");
-      }
+      div.dataset.sq = name;
+      if (name === pick.sq) div.classList.add("pick");
+      if (pick.targets.indexOf(name) !== -1) div.classList.add(piece ? "cap" : "dot");
       if (piece) {
         var s = document.createElement("span");
         s.className = "pc " + piece.color; s.textContent = GLYPH[piece.type];
@@ -593,9 +625,13 @@ function idleWorker() {
   return null;
 }
 
+var ENGINE_CACHE = {};
 function engineRun(fen, depth, only, prio) {
+  var key = POOL.kind + "|" + depth + "|" + (only || "") + "|" + fen;
+  if (ENGINE_CACHE[key]) return Promise.resolve(ENGINE_CACHE[key]);
   return new Promise(function (resolve) {
-    var job = { fen: fen, depth: depth, only: only || null, epoch: POOL.epoch, resolve: resolve };
+    var job = { fen: fen, depth: depth, only: only || null, epoch: POOL.epoch,
+                resolve: function (r) { if (r) ENGINE_CACHE[key] = r; resolve(r); } };
     if (prio) POOL.queue.unshift(job); else POOL.queue.push(job);
     dispatch();
   });
@@ -671,6 +707,7 @@ function requestAnalysis() {
 }
 
 function stopAnalysis(silent) {
+  if (!silent && batchRunning) batchCancel = true;
   runId++;
   cancelEngine();
   var was = analysing;
@@ -682,7 +719,7 @@ function stopAnalysis(silent) {
 }
 
 async function analyseGame() {
-  if (!POOL.workers.length || analysing || !moves.length) return;
+  if (!POOL.workers.length || analysing || !moves.length) return false;
   analysing = true; labelsReady = false; evals = []; checked = {}; swingCache = {};
   var my = ++runId, depth = +$("depth").value, total = fens.length;
   $("bAnalyse").textContent = "Stop";
@@ -699,7 +736,7 @@ async function analyseGame() {
       doneA++; progress("Analysing positions", doneA, total); scheduleDraw();
     });
   }));
-  if (my !== runId) return;
+  if (my !== runId) return false;
 
   // 2. For every move the engine would not have played, score that move with the same kind of search
   var todo = [], i;
@@ -715,7 +752,7 @@ async function analyseGame() {
       doneB++; progress("Checking each move", doneB, todo.length);
     });
   }));
-  if (my !== runId) return;
+  if (my !== runId) return false;
 
   // 3. Look again, deeper, at anything that looks like an error
   labelsReady = true;
@@ -735,7 +772,7 @@ async function analyseGame() {
         doneC++; progress("Double-checking possible errors", doneC, flagged.length);
       });
     }));
-    if (my !== runId) return;
+    if (my !== runId) return false;
   }
 
   analysing = false;
@@ -743,7 +780,9 @@ async function analyseGame() {
   $("bAnalyse").textContent = "Analyse game";
   setEngine("Analysis finished with " + engineLabel() + ".", "ok");
   refreshLabels(); render();
+  recordFacts();
   if (vari) analyseVari();
+  return true;
 }
 
 /* =====================================================================
@@ -898,23 +937,29 @@ function isBrilliant(i, pB, pA) {
   return s !== null && s <= -3;
 }
 
+function thresholds() { return $("strict").value === "relaxed" ? [8, 16, 28] : [5, 10, 20]; }
+function gradeOf(loss, isBest) {
+  var T = thresholds();
+  return (isBest || loss < 0.5) ? "best" : loss < 2 ? "excellent" : loss < T[0] ? "good"
+       : loss < T[1] ? "inaccuracy" : loss < T[2] ? "mistake" : "blunder";
+}
+// Compare the engine's best move with the move that was played, from the mover's point of view.
+function judge(color, bestE, playedE, isBest) {
+  var pB = chanceFor(color, bestE), pA = chanceFor(color, playedE);
+  var loss = isBest ? 0 : Math.max(0, pB - pA);
+  return { kind: gradeOf(loss, isBest), loss: loss, pB: pB, pA: pA, isBest: isBest, bestSan: bestE.san, bestUci: bestE.best };
+}
 function classify(i) {
   if (!labelsReady) return null;
   var before = evals[i - 1], after = evals[i], m = moves[i - 1];
   if (!before || !after) return null;
-  var ck = checked[i];
-  var bEval = ck ? ck.best : before, pEval = ck ? ck.played : after;
-  var pB = chanceFor(m.color, bEval), pA = chanceFor(m.color, pEval);
-  var bestUci = bEval.best, isBest = uciOf(m) === bestUci;
-  var loss = isBest ? 0 : Math.max(0, pB - pA);
-  var T = $("strict").value === "relaxed" ? [8, 16, 28] : [5, 10, 20];
-  var kind = (isBest || loss < 0.5) ? "best" : loss < 2 ? "excellent" : loss < T[0] ? "good"
-           : loss < T[1] ? "inaccuracy" : loss < T[2] ? "mistake" : "blunder";
-  var bk = bookName(i), extra = null;
-  if (bk && loss < 15) { kind = "book"; loss = 0; extra = bk; }
-  else if (loss < 2 && isBrilliant(i, pB, pA)) kind = "brilliant";
-  var acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
-  return { kind: kind, loss: loss, pB: pB, pA: pA, acc: acc, book: extra, isBest: isBest, bestSan: bEval.san, bestUci: bestUci };
+  var ck = checked[i], bEval = ck ? ck.best : before, pEval = ck ? ck.played : after;
+  var c = judge(m.color, bEval, pEval, uciOf(m) === bEval.best);
+  var bk = bookName(i);
+  if (bk && c.loss < 15) { c.kind = "book"; c.loss = 0; c.book = bk; }
+  else if (c.loss < 2 && isBrilliant(i, c.pB, c.pA)) c.kind = "brilliant";
+  c.acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * c.loss) - 3.1669));
+  return c;
 }
 
 /* ----- accuracy and rating ----- */
@@ -931,12 +976,9 @@ function moveWeights() {
 }
 function gameAccuracy(list, weights) {
   if (!list.length) return 0;
-  var sw = 0, swa = 0, inv = 0;
-  list.forEach(function (it) {
-    var w = weights[it.i - 1] || 1, a = Math.max(it.a, 0.5);
-    sw += w; swa += a * w; inv += 1 / a;
-  });
-  return (swa / sw + list.length / inv) / 2;
+  var sw = 0, swa = 0;
+  list.forEach(function (it) { var w = weights[it.i - 1] || 1; sw += w; swa += it.a * w; });
+  return swa / sw;   // moves in sharp, decisive stretches count for more than quiet ones
 }
 var RATE = [[30, 300], [45, 500], [55, 700], [65, 1000], [75, 1400], [82, 1700], [88, 2000], [93, 2300], [97, 2600], [100, 2800]];
 function estRating(acc) {
@@ -996,7 +1038,7 @@ function buildSummary() {
   var box = $("summary");
   if (!lastStats) { box.innerHTML = ""; return; }
   box.innerHTML = "<h2>Game review</h2>" + '<div class="sumgrid">' + sideCard("w") + sideCard("b") + "</div>" +
-    '<p class="note">Tap a count to list those moves. Accuracy uses the Lichess method and the game rating is a rough estimate from it, so neither will match chess.com\u2019s numbers exactly. A * marks a short game, where the estimate is less reliable.</p>';
+    '<p class="note">Tap a count to list those moves. Accuracy is a weighted average of how close each move was to the engine\u2019s best, and the game rating is a rough estimate from it, so neither will match chess.com\u2019s numbers exactly. A * marks a short game, where the estimate is less reliable.</p>';
 }
 $("summary").addEventListener("click", function (e) {
   var b = e.target.closest ? e.target.closest(".crow") : null;
@@ -1018,23 +1060,23 @@ function updateList() {
 $("listBox").addEventListener("click", function (e) {
   var p = e.target.dataset && e.target.dataset.ply;
   if (!p) return;
-  vari = null; ply = +p; render();
+  go(+p);
   if (window.matchMedia && !window.matchMedia("(min-width: 900px)").matches) $("stage").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 /* =====================================================================
-   COMMENTARY: why a move is best, and why a move is a mistake
+   THE COACH'S EYE: what a move is trying to do, and why it works or fails
    ===================================================================== */
 var PN = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+var VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 function who(c) { return c === "w" ? "White" : "Black"; }
 function ptsWords(n) {
   n = Math.round(n);
   var extra = n === 1 ? " (a pawn)" : n === 3 ? " (a minor piece)" : n === 5 ? " (a rook)" : n === 9 ? " (a queen)" : "";
   return n + (n === 1 ? " point" : " points") + extra;
 }
-
-// A plain-words description of an engine score.
 function evalText(e) {
+  if (!e) return "the position is unclear";
   if (e.mate !== null) return who(e.mate > 0 ? "w" : "b") + " has a forced checkmate in " + Math.abs(e.mate);
   var p = winOf(e);
   if (p > 46 && p < 54) return "the position is about equal";
@@ -1042,110 +1084,278 @@ function evalText(e) {
   var word = s >= 92 ? "winning" : s >= 75 ? "clearly better" : s >= 60 ? "better" : "slightly better";
   return who(side) + " is " + word;
 }
+function mateIn(e, color) { return (e && e.mate !== null && ((e.mate > 0) === (color === "w"))) ? Math.abs(e.mate) : null; }
 
-// Why the engine likes its top move in a position.
-function whyBest(fen, ev) {
-  if (!ev || !ev.best) return "";
-  var color = fen.split(" ")[1], g = new Chess(fen);
-  var first = g.move({ from: ev.best.slice(0, 2), to: ev.best.slice(2, 4), promotion: ev.best.length > 4 ? ev.best[4] : undefined });
-  if (!first) return "";
-  var parts = [], full = +fen.split(" ")[5] || 1;
-  var mateForMover = ev.mate !== null && ((ev.mate > 0) === (color === "w"));
-  if (mateForMover) parts.push("It leads to a forced checkmate in " + Math.abs(ev.mate) + ".");
-  else {
-    var sim = simulate(fen, ev.pv, 4);
-    var gain = sim.moves.length >= 2 ? balance(sim.fen, color) - balance(fen, color) : 0;
-    if (gain >= 2) parts.push("In the engine\u2019s line it wins material, about " + ptsWords(gain) + ".");
-    else if (first.captured && gain >= 0) parts.push("It captures the " + PN[first.captured] + " and the exchanges that follow work out in its favour.");
-    else if (/[+#]/.test(first.san)) parts.push("It gives check, forcing a reply and keeping the initiative.");
-    else if (first.flags.indexOf("k") >= 0 || first.flags.indexOf("q") >= 0) parts.push("It castles, getting the king safe and bringing a rook into play.");
-    else if (first.flags.indexOf("p") >= 0) parts.push("It promotes a pawn.");
-    else if (full <= 12 && (first.piece === "n" || first.piece === "b") && first.from[1] === (color === "w" ? "1" : "8")) parts.push("It develops a piece toward the centre.");
-    else if (full <= 12 && first.piece === "p" && "de".indexOf(first.to[0]) >= 0 && "45".indexOf(first.to[1]) >= 0) parts.push("It claims space in the centre.");
-    else parts.push("It improves the position and leaves the opponent the fewest chances; the engine finds nothing better.");
+function withTurn(fen, color) { var p = fen.split(" "); p[1] = color; p[3] = "-"; return p.join(" "); }
+
+// Captures that `color` could make in this position and that would win something.
+function threatsBy(fen, color) {
+  var out = [];
+  try {
+    var list = new Chess(withTurn(fen, color)).moves({ verbose: true });
+    list.forEach(function (m) {
+      if (!m.captured || m.captured === "k") return;
+      var g2 = new Chess(withTurn(fen, color));
+      g2.move({ from: m.from, to: m.to, promotion: m.promotion });
+      var recapture = g2.moves({ verbose: true }).some(function (r) { return r.to === m.to && r.captured; });
+      var gain = VAL[m.captured] - (recapture ? VAL[m.piece] : 0);
+      if (gain >= 1 && (!recapture || VAL[m.captured] > VAL[m.piece])) {
+        out.push({ from: m.from, to: m.to, piece: m.piece, captured: m.captured, free: !recapture, gain: gain });
+      }
+    });
+  } catch (e) {}
+  return out;
+}
+
+function moveObj(fen, uci) {
+  try {
+    var list = new Chess(fen).moves({ verbose: true });
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].from + list[i].to + (list[i].promotion || "") === uci) return list[i];
+    }
+  } catch (e) {}
+  return null;
+}
+
+function pawnMap(fen) {
+  var rows = fen.split(" ")[0].split("/"), P = { w: [], b: [] };
+  for (var y = 0; y < 8; y++) {
+    var f = 0;
+    for (var k = 0; k < rows[y].length; k++) {
+      var ch = rows[y][k];
+      if (/\d/.test(ch)) f += +ch;
+      else { if (ch === "P") P.w.push({ f: f, r: 8 - y }); else if (ch === "p") P.b.push({ f: f, r: 8 - y }); f++; }
+    }
   }
-  parts.push("After it, " + evalText(ev) + " (score " + fmt(ev) + ").");
-  return parts.join(" ");
+  return P;
+}
+function isPassed(P, color, f, r) {
+  var enemy = color === "w" ? P.b : P.w;
+  return !enemy.some(function (e) { return Math.abs(e.f - f) <= 1 && (color === "w" ? e.r > r : e.r < r); });
+}
+function nonPawnMaterial(fen) {
+  var rows = fen.split(" ")[0], s = 0;
+  for (var k = 0; k < rows.length; k++) { var low = rows[k].toLowerCase(); if (low !== "p" && PIECE[low]) s += PIECE[low]; }
+  return s;
+}
+function phaseOf(fen) {
+  var full = +fen.split(" ")[5] || 1;
+  if (full <= 10) return "opening";
+  return nonPawnMaterial(fen) <= 24 ? "endgame" : "middlegame";
+}
+
+// What a move is trying to do, in plain words: up to three ideas, most important first.
+function ideasFor(fen, mv, opts) {
+  opts = opts || {};
+  var out = [], color = mv.color, opp = color === "w" ? "b" : "w";
+  var g = new Chess(fen), pm = g.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
+  if (!pm) return [];
+  var after = g.fen(), full = +fen.split(" ")[5] || 1, phase = phaseOf(fen);
+  var P = pawnMap(after), piece = PN[pm.piece];
+  function add(w, text) { out.push({ w: w, t: text }); }
+
+  if (/#/.test(pm.san)) add(10, "It delivers checkmate.");
+  else if (opts.mate) add(9, "It starts a forced checkmate in " + opts.mate + (opts.mate === 1 ? " move." : " moves."));
+  if (/\+/.test(pm.san)) add(5, "It gives check, forcing a reply.");
+
+  if (pm.captured) {
+    var recap = new Chess(after).moves({ verbose: true }).some(function (r) { return r.to === pm.to && r.captured; });
+    var cap = PN[pm.captured];
+    if (!recap) add(8, "It captures an undefended " + cap + ", winning material.");
+    else if (VAL[pm.captured] > VAL[pm.piece]) add(7, "It wins a " + cap + " for a " + piece + ".");
+    else if (VAL[pm.captured] === VAL[pm.piece]) {
+      add(3, "It trades the " + piece + " for the " + cap + (opts.ahead >= 65 ? ", which is sensible when ahead: fewer pieces means less counterplay." : "."));
+    } else add(2, "It takes the " + cap + ", but the " + piece + " can be recaptured.");
+  }
+
+  // Threats this move creates
+  var mineBefore = threatsBy(fen, color), mineAfter = threatsBy(after, color);
+  var fresh = mineAfter.filter(function (th) { return !mineBefore.some(function (b0) { return b0.from === th.from && b0.to === th.to; }); });
+  var forks = fresh.filter(function (th) { return th.from === pm.to; });
+  if (forks.length >= 2) {
+    add(8, "It forks the " + PN[forks[0].captured] + " on " + forks[0].to + " and the " + PN[forks[1].captured] + " on " + forks[1].to + ", so one of them will fall.");
+  } else if (fresh.length) {
+    fresh.sort(function (x, y) { return y.gain - x.gain; });
+    var th = fresh[0];
+    if (th.free) add(7, "It attacks the undefended " + PN[th.captured] + " on " + th.to + ".");
+    else add(6, "It threatens to win the " + PN[th.captured] + " on " + th.to + ", which is worth more than the " + PN[th.piece] + " that would take it.");
+  }
+
+  // Threats this move answers
+  var oppBefore = threatsBy(fen, opp), oppAfter = threatsBy(after, opp);
+  var solved = oppBefore.filter(function (th2) { return !oppAfter.some(function (a2) { return a2.from === th2.from && a2.to === th2.to; }); });
+  if (solved.length) {
+    var s0 = solved[0];
+    if (pm.captured && pm.to === s0.from) add(7, "It removes the " + PN[s0.piece] + " that was threatening the " + PN[s0.captured] + " on " + s0.to + ".");
+    else if (pm.from === s0.to) add(7, "It moves the " + PN[s0.captured] + " out of danger.");
+    else add(7, "It protects the " + PN[s0.captured] + " on " + s0.to + ", which was under attack.");
+  }
+
+  if (/[kq]/.test(pm.flags)) add(6, "It castles, tucking the king away and bringing the rook toward the centre.");
+  if (/p/.test(pm.flags)) add(8, "It promotes the pawn to a " + PN[pm.promotion] + ".");
+  var back = color === "w" ? "1" : "8";
+  if (full <= 14 && (pm.piece === "n" || pm.piece === "b") && pm.from[1] === back) {
+    add(5, "It develops the " + piece + ("cdef".indexOf(pm.to[0]) >= 0 ? " toward the centre." : "."));
+  }
+  if (phase === "opening" && pm.piece === "q" && !pm.captured && full <= 8) add(2, "It brings the queen out early, which can be risky: the opponent can attack it and gain time.");
+  if (phase === "opening" && pm.piece === "p" && "de".indexOf(pm.from[0]) >= 0 && pm.from[0] === pm.to[0]) add(5, "It fights for the centre and opens lines for the bishop and queen.");
+  if (phase === "opening" && pm.piece === "p" && "ah".indexOf(pm.from[0]) >= 0 && !pm.captured) add(2, "It moves a side pawn while pieces are still undeveloped; development usually matters more.");
+
+  if (pm.piece === "r" && !pm.captured) {
+    var fi = FILES.indexOf(pm.to[0]), mine = color === "w" ? P.w : P.b, theirs = color === "w" ? P.b : P.w;
+    var myOn = mine.some(function (p) { return p.f === fi; }), theirOn = theirs.some(function (p) { return p.f === fi; });
+    if (!myOn && !theirOn) add(4, "It puts the rook on the open " + pm.to[0] + "-file, where it can invade.");
+    else if (!myOn) add(3, "It puts the rook on the half-open " + pm.to[0] + "-file, pressuring the enemy pawn there.");
+    if (pm.to[1] === (color === "w" ? "7" : "2") && phase !== "opening") add(4, "It invades the seventh rank, where a rook attacks pawns and cramps the king.");
+  }
+  if (pm.piece === "b" && /^(b2|g2|b7|g7)$/.test(pm.to)) add(3, "It puts the bishop on the long diagonal, aiming at the centre and the enemy king.");
+  if (pm.piece === "n" && /^[cdef][3456]$/.test(pm.to) && phase !== "endgame" && pm.from[1] !== back) add(3, "It brings the knight to a central square, where it controls more squares.");
+  if (pm.piece === "k" && !/[kq]/.test(pm.flags)) {
+    if (phase === "endgame") add(5, "It activates the king; in the endgame the king is a strong fighting piece.");
+    else {
+      var rb = fen.split(" ")[2], ra = after.split(" ")[2], key = color === "w" ? /[KQ]/ : /[kq]/;
+      if (key.test(rb) && !key.test(ra)) add(2, "The king steps off its home square, which gives up castling and can leave it exposed.");
+    }
+  }
+  if (pm.piece === "p") {
+    if (isPassed(P, color, FILES.indexOf(pm.to[0]), +pm.to[1])) add(phase === "endgame" ? 7 : 5, "It pushes a passed pawn, one no enemy pawn can stop, closer to promotion.");
+    else if (pm.captured && phase === "middlegame") add(3, "It opens the position with a pawn exchange.");
+  }
+
+  out.sort(function (x, y) { return y.w - x.w; });
+  var texts = [];
+  out.forEach(function (o) { if (texts.length < 3 && texts.indexOf(o.t) < 0) texts.push(o.t); });
+  if (!texts.length) texts.push(phase === "endgame" ? "It improves the " + piece + "\u2019s position in the endgame." : "It improves the placement of the " + piece + ".");
+  return texts;
+}
+
+function ideasText(fen, e) {
+  var mv = e && e.best ? moveObj(fen, e.best) : null;
+  if (!mv) return "";
+  return ideasFor(fen, mv, { mate: mateIn(e, mv.color), ahead: chanceFor(mv.color, e) }).join(" ");
+}
+function whyBest(fen, ev) {
+  var s = ideasText(fen, ev);
+  return s ? s + " After it, " + evalText(ev) + "." : "";
+}
+function lineText(fen, ucis, n) {
+  if (!ucis || !ucis.length) return "";
+  return pvTokens(fen, ucis.slice(0, n)).map(function (t0) { return (t0.num ? t0.num + " " : "") + t0.san; }).join(" ");
 }
 
 // Why the move that was played gave something away.
-function whyBad(i, c) {
-  var m = moves[i - 1], color = m.color, opp = color === "w" ? "b" : "w", lines = [];
-  var ck = checked[i];
-  var before = ck ? ck.best : evals[i - 1], played = ck ? ck.played : evals[i];
-  var parent = fens[i - 1], after = evals[i];
-  var mateFor = function (e, c2) { return e && e.mate !== null && ((e.mate > 0) === (c2 === "w")); };
+function problemText(ctx, c) {
+  var m = ctx.mv, color = m.color, opp = color === "w" ? "b" : "w", lines = [];
+  var before = ctx.bestE, played = ctx.playedE, afterE = ctx.afterE, parent = ctx.parent, after = ctx.afterFen;
+  if (mateIn(played, opp)) return ["After " + m.san + ", " + who(opp) + " has a forced checkmate in " + mateIn(played, opp) + "."];
+  if (mateIn(before, color) && !mateIn(played, color)) lines.push("You had a forced checkmate in " + mateIn(before, color) + " with " + before.san + ", and this move lets it slip.");
 
-  if (mateFor(played, opp)) {
-    lines.push("After " + m.san + ", " + who(opp) + " can force checkmate in " + Math.abs(played.mate) + ".");
-  } else if (mateFor(before, color) && !mateFor(played, color)) {
-    lines.push("You had a forced checkmate in " + Math.abs(before.mate) + " with " + before.san + ", and this move lets it slip.");
+  var hang = threatsBy(after, opp).filter(function (th) { return (th.free && th.gain >= 1) || th.gain >= 2; })
+    .sort(function (x, y) { return y.gain - x.gain; })[0];
+  if (hang) {
+    lines.push(hang.free
+      ? "It leaves the " + PN[hang.captured] + " on " + hang.to + " undefended: " + who(opp) + " can simply take it with the " + PN[hang.piece] + "."
+      : who(opp) + " can win the " + PN[hang.captured] + " on " + hang.to + " with the " + PN[hang.piece] + ", which is a good trade for them.");
   } else {
-    var sim = after && after.pv ? simulate(fens[i], after.pv, 4) : { moves: [], fen: fens[i] };
-    var lost = balance(fens[i], color) - balance(sim.fen, color);
-    var reply = sim.moves[0];
-    if (reply && reply.captured && lost >= 2) {
-      if (reply.to === m.to) lines.push("The " + PN[m.piece] + " you just moved can simply be taken by " + reply.san + ", and nothing makes up for it.");
-      else lines.push(who(opp) + " can answer " + reply.san + ", winning your " + PN[reply.captured] + ".");
-    } else if (lost >= 2) {
-      lines.push("The engine\u2019s line after this costs you about " + ptsWords(lost) + " of material.");
-    } else {
-      var simB = before && before.pv ? simulate(parent, before.pv, 4) : { moves: [], fen: parent };
-      var gainB = balance(simB.fen, color) - balance(parent, color);
-      var mine = balance(fens[i], color) - balance(parent, color);
-      var fullmove = +parent.split(" ")[5] || 1;
-      var rightsBefore = parent.split(" ")[2], rightsAfter = fens[i].split(" ")[2];
-      var key = color === "w" ? /[KQ]/ : /[kq]/;
-      if (gainB >= 2 && mine < gainB - 1) {
-        lines.push("It misses a chance to win material: " + before.san + " would have gained about " + ptsWords(gainB) + ".");
-      } else if (m.piece === "k" && m.flags.indexOf("k") < 0 && m.flags.indexOf("q") < 0 && key.test(rightsBefore) && !key.test(rightsAfter)) {
-        lines.push("Moving the king here gives up the right to castle and leaves it exposed.");
-      } else {
-        lines.push("Before this move, " + evalText(before) + ". After it, " + evalText(played) + ".");
-      }
-    }
+    var sim = afterE && afterE.pv ? simulate(after, afterE.pv, 4) : { moves: [], fen: after };
+    var lost = balance(after, color) - balance(sim.fen, color), reply = sim.moves[0];
+    if (lost >= 2 && reply && reply.captured) lines.push(who(opp) + " can answer " + reply.san + ", winning your " + PN[reply.captured] + (reply.to === m.to ? " (the piece you just moved)" : "") + ".");
+    else if (lost >= 2) lines.push("The engine\u2019s line after this costs you about " + ptsWords(lost) + " of material.");
+  }
+  if (!lines.length) {
+    var simB = before && before.pv ? simulate(parent, before.pv, 4) : { moves: [], fen: parent };
+    var gainB = balance(simB.fen, color) - balance(parent, color), mine = balance(after, color) - balance(parent, color);
+    var rb = parent.split(" ")[2], ra = after.split(" ")[2], key = color === "w" ? /[KQ]/ : /[kq]/;
+    if (gainB >= 2 && mine < gainB - 1) lines.push("It misses a chance to win material: " + before.san + " would have gained about " + ptsWords(gainB) + ".");
+    else if (m.piece === "k" && !/[kq]/.test(m.flags) && key.test(rb) && !key.test(ra)) lines.push("Moving the king here gives up castling and leaves it exposed.");
+    else if (m.piece === "q" && phaseOf(parent) === "opening" && !m.captured) lines.push("Bringing the queen out this early lets the opponent attack it and gain time while you should be developing.");
+    else lines.push("Before the move, " + evalText(before) + "; after it, " + evalText(played) + ".");
   }
   lines.push("It drops " + who(color) + "\u2019s winning chances by about " + Math.round(c.loss) + " percentage points.");
   return lines;
 }
 
-function commentary(i, c) {
-  var m = moves[i - 1], parent = fens[i - 1];
-  var before = checked[i] ? checked[i].best : evals[i - 1];
-  var out = [];
+// The coach's full explanation of one move. ctx = { parent, afterFen, mv, bestE, playedE, afterE, i }
+function coachHTML(ctx, c) {
+  var m = ctx.mv, color = m.color, parts = [];
+  function P(label, text) { if (text) parts.push("<p>" + (label ? "<b>" + esc(label) + "</b> " : "") + esc(text) + "</p>"); }
+  var ideas = [];
+  try { ideas = ideasFor(ctx.parent, m, { mate: mateIn(ctx.playedE || ctx.afterE, color), ahead: c ? c.pB : 50 }); } catch (e) {}
+  P("The idea.", ideas.join(" "));
+  if (!c) { P("", "Run the analysis to see the engine\u2019s verdict on this move."); return parts.join(""); }
   try {
-    if (c.kind === "book") out.push("Opening theory" + (c.book ? ": " + c.book : "") + ". Well-known moves like this are never counted as errors.");
-    else if (c.kind === "brilliant") {
-      var sw = sacSwing(i);
-      out.push("This move gives up about " + ptsWords(-sw) + " of material, but the engine\u2019s line shows the sacrifice pays off: " + evalText(evals[i]) + ".");
+    var best = ctx.bestE;
+    if (c.kind === "book") {
+      P("Opening.", "This is established theory" + (c.book ? " (" + c.book + ")" : "") + ", so it is never counted as an error.");
+    } else if (c.kind === "brilliant") {
+      var sw = ctx.i ? sacSwing(ctx.i) : null;
+      P("Verdict.", "A real sacrifice" + (sw ? " of about " + ptsWords(-sw) : "") + ". The engine\u2019s line shows it pays off: " + evalText(ctx.afterE) + ".");
+      P("The plan.", lineText(ctx.afterFen, ctx.afterE && ctx.afterE.pv, 4) ? "It continues " + lineText(ctx.afterFen, ctx.afterE.pv, 4) + "." : "");
     } else if (c.kind === "best") {
-      out.push("This is the engine\u2019s top choice.");
-      var w = whyBest(parent, before);
-      if (w) out.push(w);
+      P("Verdict.", "This is the engine\u2019s top choice, and afterwards " + evalText(ctx.afterE || ctx.playedE) + ".");
+      var cont = lineText(ctx.afterFen, ctx.afterE && ctx.afterE.pv, 3);
+      P("The plan.", cont ? "The likely continuation is " + cont + "." : "");
     } else if (c.kind === "excellent" || c.kind === "good") {
-      out.push("Not the engine\u2019s first choice (" + c.bestSan + "), but it keeps nearly the same winning chances, only " + c.loss.toFixed(1) + "% less.");
+      P("Verdict.", "A sound move, just " + c.loss.toFixed(1) + " points of winning chance below the engine\u2019s favourite, " + c.bestSan + ".");
+      var bi = ideasText(ctx.parent, best);
+      P(c.bestSan + " would have:", bi);
     } else {
-      out = out.concat(whyBad(i, c));
-      var wb = whyBest(parent, before);
-      out.push("Better was " + c.bestSan + ". " + wb);
+      P("The problem.", problemText(ctx, c).join(" "));
+      var bw = ideasText(ctx.parent, best);
+      P("Better: " + c.bestSan + ".", bw);
+      var ln = lineText(ctx.parent, best.pv, 4);
+      P("The plan.", ln ? "The engine\u2019s line goes " + ln + "." : "");
     }
-  } catch (err) { out.push("The engine prefers " + (c.bestSan || "another move") + " here."); }
-  return out.map(function (s) { return "<p>" + esc(s) + "</p>"; }).join("");
+  } catch (err) { P("", "The engine prefers " + (c.bestSan || "another move") + " here."); }
+  return parts.join("");
 }
 
-function showVerdict() {
-  var box = $("verdict");
-  var c = (!vari && ply > 0 && labelsReady) ? classify(ply) : null;
-  if (!c) { box.style.display = "none"; return; }
-  var m = moves[ply - 1];
-  var scores = "";
-  var ck = checked[ply];
-  if (c.kind !== "best" && c.kind !== "book" && c.kind !== "brilliant") {
-    var b = ck ? ck.best : evals[ply - 1], p = ck ? ck.played : evals[ply];
-    scores = '<p class="sc2">Engine scores from White\u2019s side: best move ' + fmt(b) + ", played move " + fmt(p) + " (depth " + (b.depth || "?") + ").</p>";
+// The coach box above the board
+function showCoach() {
+  var head = $("coachHead"), body = $("coachBody"), ctx = null, c = null, title = "Coach";
+  if (!moves.length) { body.textContent = ""; return; }
+  if (vari) {
+    var j = vari.judge;
+    if (!vari.g.history().length) {
+      title = "Your own line";
+      body.innerHTML = "<p>You are exploring from here. Tap a piece and then a square to play a move, and I\u2019ll tell you how the engine rates it and what it does.</p>";
+      head.textContent = title; return;
+    }
+    if (!j) { head.textContent = "Your move"; body.innerHTML = "<p>Thinking\u2026</p>"; return; }
+    c = j; ctx = { parent: j.parent, afterFen: vari.g.fen(), mv: j.mv, bestE: j.bestE, playedE: j.playedE, afterE: vari.ev, i: null };
+    title = "Your move: " + j.mv.san + " \u00b7 " + KLABEL[j.kind];
+  } else if (ply === 0) {
+    head.textContent = "Coach";
+    body.innerHTML = "<p>This is the starting position. Step through the game and I\u2019ll explain the idea behind each move: what it develops, attacks or defends, and what the plan is. You can also play any move on the board to see how the engine rates it.</p>";
+    return;
+  } else {
+    var m = moves[ply - 1], ck = checked[ply];
+    c = labelsReady ? classify(ply) : null;
+    ctx = { parent: fens[ply - 1], afterFen: fens[ply], mv: m, bestE: ck ? ck.best : evals[ply - 1], playedE: ck ? ck.played : evals[ply], afterE: evals[ply], i: ply };
+    title = numSan(ply, m) + (c ? " \u00b7 " + KLABEL[c.kind] : "");
   }
-  box.innerHTML = '<div><span class="vt" style="color:var(--c-' + KCOLOR[c.kind] + ')">' + esc(KLABEL[c.kind]) + "</span>" + esc(numSan(ply, m)) + "</div>" +
-    commentary(ply, c) + scores;
+  head.textContent = title;
+  var html = "";
+  try { html = coachHTML(ctx, c); } catch (e) { html = "<p>The engine has evaluated this position.</p>"; }
+  body.innerHTML = html;
+}
+
+// The short label card under the board: the label and the numbers
+function showVerdict() {
+  var box = $("verdict"), c = null, b = null, p = null, title = "";
+  if (vari) {
+    if (vari.judge) { c = vari.judge; b = c.bestE; p = c.playedE; title = c.mv.san; }
+  } else if (ply > 0 && labelsReady) {
+    var ck = checked[ply];
+    c = classify(ply); b = ck ? ck.best : evals[ply - 1]; p = ck ? ck.played : evals[ply]; title = numSan(ply, moves[ply - 1]);
+  }
+  if (!c) { box.style.display = "none"; return; }
+  var html = '<div><span class="vt" style="color:var(--c-' + KCOLOR[c.kind] + ')">' + esc(KLABEL[c.kind]) + "</span>" + esc(title) + "</div>";
+  if (!c.isBest && c.kind !== "book" && c.kind !== "brilliant" && b && p) {
+    html += '<p class="sc2">Engine scores from White\u2019s side: best move ' + fmt(b) + ", played move " + fmt(p) +
+      " (depth " + (b.depth || "?") + "). Winning chances change by " + Math.round(c.loss) + " points.</p>";
+  }
+  box.innerHTML = html;
   box.style.display = "block";
 }
 
@@ -1171,6 +1381,7 @@ function drawArrow(uci) {
 function showEval() {
   var e = vari ? vari.ev : evals[ply], fill = $("fill"), line = $("evalline");
   showVerdict();
+  showCoach();
   drawGraph();
   showLine();
   $("arrow").innerHTML = "";
@@ -1178,8 +1389,7 @@ function showEval() {
   fill.style.bottom = flipped ? "auto" : "0";
   if (!e) {
     fill.style.height = "50%";
-    line.textContent = vari ? (analysing ? "The engine is busy with the full analysis\u2026" : "Thinking\u2026")
-      : analysing ? "Analysing\u2026" : "Not analysed yet. Tap Analyse game.";
+    line.textContent = vari ? "Thinking\u2026" : analysing ? "Analysing\u2026" : "Not analysed yet. Tap Analyse game.";
     return;
   }
   fill.style.height = winOf(e) + "%";
@@ -1218,32 +1428,30 @@ function showLine() {
   if (!e.pv || !e.pv.length) { box.textContent = "No engine line for this position."; return; }
   lineFen = fen;
   lineToks = pvTokens(fen, e.pv.slice(0, 8));
-  box.innerHTML = '<span class="num">Engine line:</span>' + lineToks.map(function (t, i) {
-    return (t.num ? '<span class="num">' + t.num + "</span>" : "") + '<button class="mv" data-i="' + i + '">' + esc(t.san) + "</button>";
+  box.innerHTML = '<span class="num">Engine line:</span>' + lineToks.map(function (t0, i) {
+    return (t0.num ? '<span class="num">' + t0.num + "</span>" : "") + '<button class="mv" data-i="' + i + '">' + esc(t0.san) + "</button>";
   }).join("");
-  try {
-    var w = whyBest(fen, e);
-    if (w) why.textContent = "Why " + e.san + "? " + w;
-  } catch (err) {}
+  try { var w = whyBest(fen, e); if (w) why.textContent = "Why " + e.san + "? " + w; } catch (err) {}
 }
 
+/* ----- playing your own moves and engine lines ----- */
 function enterVari(fen0, ucis, k) {
-  if (!vari) vari = { g: new Chess(fen0), sel: null, targets: [], redo: [], ev: null };
+  if (!vari) vari = { fen0: fen0, g: new Chess(fen0), redo: [], ev: null, judge: null };
   var n = 0;
   while (n < k && n < ucis.length) {
     var u = ucis[n];
     if (!vari.g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u.length > 4 ? u[4] : undefined })) break;
     n++;
   }
-  vari.redo = ucis.slice(n); vari.sel = null; vari.targets = []; vari.ev = null;
+  vari.redo = ucis.slice(n); vari.ev = null; vari.judge = null; clearPick();
   render(); analyseVari();
 }
-function exitVari() { vari = null; render(); }
+function exitVari() { vari = null; clearPick(); render(); }
 function variBack() {
   var u = vari.g.undo();
   if (!u) { exitVari(); return; }
   vari.redo.unshift(u.from + u.to + (u.promotion || ""));
-  vari.sel = null; vari.targets = []; vari.ev = null;
+  vari.ev = null; vari.judge = null; clearPick();
   render(); analyseVari();
 }
 function variFwd(k) {
@@ -1253,35 +1461,63 @@ function variFwd(k) {
     if (!m) { vari.redo = []; break; }
     vari.redo.shift();
   }
-  vari.sel = null; vari.targets = []; vari.ev = null;
+  vari.ev = null; vari.judge = null; clearPick();
   render(); analyseVari();
 }
-function onVariTap(e) {
-  if (!vari) return;
-  var sq = e.currentTarget.dataset.sq, g = vari.g;
-  if (vari.sel && vari.targets.indexOf(sq) !== -1) {
-    g.move({ from: vari.sel, to: sq, promotion: "q" });
-    vari.sel = null; vari.targets = []; vari.redo = []; vari.ev = null;
-    render(); analyseVari();
-    return;
-  }
-  var p = g.get(sq);
-  if (p && p.color === g.turn()) {
-    vari.sel = sq;
-    vari.targets = g.moves({ square: sq, verbose: true }).map(function (m) { return m.to; });
-  } else { vari.sel = null; vari.targets = []; }
+
+// The board is playable at every move: tap a piece, then a square.
+function onTap(e) {
+  var cell = e.target.closest ? e.target.closest(".sq") : null;
+  if (!cell || !moves.length) return;
+  var sq = cell.dataset.sq, pos = vari ? vari.g : new Chess(fens[ply]);
+  if (pick.sq && pick.targets.indexOf(sq) !== -1) { playUserMove(pick.sq, sq); return; }
+  var p = pos.get(sq);
+  if (p && p.color === pos.turn()) {
+    pick = { sq: sq, targets: pos.moves({ square: sq, verbose: true }).map(function (m) { return m.to; }) };
+  } else clearPick();
   render();
 }
-async function analyseVari() {
-  if (!vari || !POOL.workers.length) { showEval(); return; }
-  var v = vari, fen = v.g.fen(), pos = new Chess(fen), depth = Math.min(+$("depth").value, 14), ev;
-  if (pos.game_over()) ev = terminalEval(pos);
-  else {
-    var res = await engineRun(fen, depth, null, true);
-    if (!res) return;
-    ev = toWhite(fen, res.score, res.best, depth, res.pv);
+function playUserMove(from, to) {
+  clearPick();
+  if (!vari) {
+    var g = new Chess(fens[ply]), mv = g.move({ from: from, to: to, promotion: "q" });
+    if (!mv) { render(); return; }
+    var next = moves[ply];
+    if (next && uciOf(next) === uciOf(mv)) { go(ply + 1); return; }    // the move that was played in the game: just step forward
+    vari = { fen0: fens[ply], g: g, redo: [], ev: null, judge: null };
+  } else {
+    if (!vari.g.move({ from: from, to: to, promotion: "q" })) { render(); return; }
+    vari.redo = []; vari.ev = null; vari.judge = null;
   }
-  if (vari === v && v.g.fen() === fen) { v.ev = ev; showEval(); }
+  render(); analyseVari();
+}
+
+// Rate the position you are in and the move that led to it, as soon as the engine can. Repeat questions are instant.
+async function analyseVari() {
+  if (!vari) return;
+  if (!POOL.workers.length) { showEval(); return; }
+  var v = vari, fen = v.g.fen(), d = Math.min(+$("depth").value, 13), pos = new Chess(fen);
+  var h = v.g.history({ verbose: true }), last = h.length ? h[h.length - 1] : null, parent = null;
+  if (last) {
+    var t0 = new Chess(v.fen0);
+    for (var k = 0; k < h.length - 1; k++) t0.move({ from: h[k].from, to: h[k].to, promotion: h[k].promotion });
+    parent = t0.fen();
+  }
+  var over = pos.game_over();
+  var jobs = [over ? Promise.resolve("T") : engineRun(fen, d, null, true)];
+  if (last) { jobs.push(engineRun(parent, d, null, true)); jobs.push(engineRun(parent, d, uciOf(last), true)); }
+  var rs = await Promise.all(jobs);
+  if (vari !== v || v.g.fen() !== fen) return;
+  for (var q = 0; q < rs.length; q++) if (rs[q] === null) return;
+  v.ev = over ? terminalEval(pos) : toWhite(fen, rs[0].score, rs[0].best, d, rs[0].pv);
+  if (last) {
+    var bestE = toWhite(parent, rs[1].score, rs[1].best, d, rs[1].pv);
+    var playedE = uciOf(last) === rs[1].best ? bestE : toWhite(parent, rs[2].score, rs[2].best, d, rs[2].pv);
+    var j = judge(last.color, bestE, playedE, uciOf(last) === bestE.best);
+    j.parent = parent; j.mv = last; j.bestE = bestE; j.playedE = playedE;
+    v.judge = j;
+  }
+  showEval();
 }
 
 /* =====================================================================
@@ -1319,6 +1555,275 @@ function graphPick(e) {
   var r = $("graph").getBoundingClientRect();
   var x = (e.clientX - r.left) / r.width * GW;
   go(Math.max(0, Math.min(moves.length, Math.round((x - GP) / (GW - 2 * GP) * moves.length))));
+}
+
+/* =====================================================================
+   THE COACH: strengths, weaknesses and a practice plan from your games
+   ===================================================================== */
+var COACH_KEY = "cr_coach_v1", batchRunning = false, batchCancel = false;
+function loadCoach() { try { return JSON.parse(localStorage.getItem(COACH_KEY) || "[]") || []; } catch (e) { return []; } }
+var coachGames = loadCoach();
+function saveCoach() { try { localStorage.setItem(COACH_KEY, JSON.stringify(coachGames.slice(-30))); } catch (e) {} }
+function hashStr(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+// Material the mover loses along the engine's line after the move
+function matLoss(i) {
+  var after = evals[i], m = moves[i - 1];
+  if (!after || !after.pv) return 0;
+  var sim = simulate(fens[i], after.pv, 4);
+  return Math.max(0, balance(fens[i], m.color) - balance(sim.fen, m.color));
+}
+// Material the engine's move would have won beyond what was played
+function missedGain(i) {
+  var m = moves[i - 1], ck = checked[i], before = ck ? ck.best : evals[i - 1];
+  if (!before || !before.pv) return 0;
+  var simB = simulate(fens[i - 1], before.pv, 4);
+  var gainB = balance(simB.fen, m.color) - balance(fens[i - 1], m.color);
+  var mine = balance(fens[i], m.color) - balance(fens[i - 1], m.color);
+  return gainB - mine;
+}
+
+function gameFacts(side) {
+  if (!labelsReady || !moves.length) return null;
+  var f = { id: gameId, side: side, name: names[side], n: 0, sumAcc: 0, accuracy: 0,
+    phase: { opening: { n: 0, a: 0 }, middlegame: { n: 0, a: 0 }, endgame: { n: 0, a: 0 } },
+    blunders: 0, mistakes: 0, inaccuracies: 0, hung: 0, missed: 0, worseN: 0, worseA: 0, winN: 0, winA: 0, blown: 0,
+    book: 0, brilliant: 0, hasClock: !!clocks, timed: 0, fast: 0, fastBad: 0, lowTimeN: 0, lowTimeBad: 0 };
+  var list = [];
+  for (var i = 1; i <= moves.length; i++) {
+    if (moves[i - 1].color !== side) continue;
+    var c = classify(i);
+    if (!c) return null;
+    var bad = c.kind === "blunder" || c.kind === "mistake";
+    f.n++; f.sumAcc += c.acc; list.push({ i: i, a: c.acc });
+    var ph = f.phase[phaseOf(fens[i - 1])]; ph.n++; ph.a += c.acc;
+    if (c.kind === "blunder") f.blunders++;
+    else if (c.kind === "mistake") f.mistakes++;
+    else if (c.kind === "inaccuracy") f.inaccuracies++;
+    else if (c.kind === "book") f.book++;
+    else if (c.kind === "brilliant") f.brilliant++;
+    if (c.pB < 40) { f.worseN++; f.worseA += c.acc; }
+    if (c.pB > 70) { f.winN++; f.winA += c.acc; if (c.pA < c.pB - 15) f.blown++; }
+    if (bad && matLoss(i) >= 3) f.hung++;
+    else if (c.kind !== "book" && !c.isBest && missedGain(i) >= 2) f.missed++;
+    if (clocks) {
+      var rem = clocks[i - 1], prev = i >= 3 ? clocks[i - 3] : null;
+      if (prev !== null && c.kind !== "book") {
+        f.timed++;
+        if (Math.max(0, prev - rem) < 2) { f.fast++; if (bad) f.fastBad++; }
+      }
+      if (rem < 30) { f.lowTimeN++; if (bad) f.lowTimeBad++; }
+    }
+  }
+  f.accuracy = gameAccuracy(list, moveWeights());
+  return f;
+}
+
+function recordFacts() {
+  var f = gameFacts($("coachSide").value);
+  if (!f || !f.n) return;
+  coachGames = coachGames.filter(function (g) { return g.id !== f.id; });
+  coachGames.push(f);
+  saveCoach();
+  renderCoach();
+}
+
+function aggregate() {
+  var a = { games: coachGames.length, n: 0, sumAcc: 0, acc: 0, accuracy: 0,
+    phase: { opening: { n: 0, a: 0 }, middlegame: { n: 0, a: 0 }, endgame: { n: 0, a: 0 } },
+    blunders: 0, mistakes: 0, inaccuracies: 0, hung: 0, missed: 0, worseN: 0, worseA: 0, winN: 0, winA: 0, blown: 0,
+    book: 0, brilliant: 0, clockGames: 0, timed: 0, fast: 0, fastBad: 0, lowTimeN: 0, lowTimeBad: 0 };
+  coachGames.forEach(function (f) {
+    ["n", "sumAcc", "blunders", "mistakes", "inaccuracies", "hung", "missed", "worseN", "worseA", "winN", "winA", "blown",
+     "book", "brilliant", "timed", "fast", "fastBad", "lowTimeN", "lowTimeBad"].forEach(function (k) { a[k] += f[k] || 0; });
+    ["opening", "middlegame", "endgame"].forEach(function (p) { a.phase[p].n += f.phase[p].n; a.phase[p].a += f.phase[p].a; });
+    a.acc += f.accuracy; if (f.hasClock) a.clockGames++;
+  });
+  a.accuracy = a.games ? a.acc / a.games : 0;
+  return a;
+}
+
+function rateBy(score, overall) {
+  if (score >= 85 || score - overall >= 4) return "strength";
+  if (score < 50 || score - overall <= -4) return "weak";
+  return "solid";
+}
+
+function skillList(a) {
+  var overall = a.n ? a.sumAcc / a.n : 0, G = Math.max(1, a.games), S = [];
+  function byScore(key, name, o, minN, text) {
+    if (o.n < minN) { S.push({ key: key, name: name, status: "nodata", evidence: "Not enough moves yet to judge this.", severity: 0 }); return; }
+    var sc = o.a / o.n, st = rateBy(sc, overall);
+    S.push({ key: key, name: name, status: st, evidence: text(sc), severity: st === "weak" ? overall - sc + 5 : 0 });
+  }
+  byScore("opening", "Openings", a.phase.opening, 6, function (s) {
+    return "Your first 10 moves score " + Math.round(s) + "% for quality, with " + a.book + " book move" + (a.book === 1 ? "" : "s") + " in " + G + " game" + (G === 1 ? "" : "s") + ".";
+  });
+  var rate = (a.hung + a.missed) / G;
+  S.push({ key: "tactics", name: "Tactics and piece safety", severity: rate >= 1.5 ? rate * 8 : 0,
+    status: rate <= 0.5 ? "strength" : rate >= 1.5 ? "weak" : "solid",
+    evidence: a.hung + " piece" + (a.hung === 1 ? "" : "s") + " lost to tactics and " + a.missed + " winning chance" + (a.missed === 1 ? "" : "s") + " missed in " + G + " game" + (G === 1 ? "" : "s") + "." });
+  byScore("defense", "Defending when worse", { n: a.worseN, a: a.worseA }, 4, function (s) {
+    return "When you were worse, your moves scored " + Math.round(s) + "% across " + a.worseN + " moves.";
+  });
+  if (a.winN < 4) S.push({ key: "converting", name: "Converting winning positions", status: "nodata", evidence: "Not enough winning positions yet to judge this.", severity: 0 });
+  else {
+    var br = a.blown / a.winN;
+    S.push({ key: "converting", name: "Converting winning positions", severity: br >= 0.2 ? br * 40 : 0,
+      status: br <= 0.05 ? "strength" : br >= 0.2 ? "weak" : "solid",
+      evidence: "In winning positions you let the advantage slip on " + a.blown + " of " + a.winN + " moves (" + Math.round(br * 100) + "%)." });
+  }
+  byScore("endgame", "Endgames", a.phase.endgame, 4, function (s) {
+    return "In endgames your moves score " + Math.round(s) + "% across " + a.phase.endgame.n + " moves.";
+  });
+  if (!a.clockGames || a.timed < 10) S.push({ key: "time", name: "Time management", status: "nodata", evidence: "Clock times are only read from chess.com games. Import some to unlock this.", severity: 0 });
+  else {
+    var rushed = a.fastBad + a.lowTimeBad;
+    S.push({ key: "time", name: "Time management", severity: rushed >= 2 ? 10 + rushed * 2 : 0,
+      status: rushed === 0 ? "strength" : rushed >= Math.max(2, a.clockGames) ? "weak" : "solid",
+      evidence: a.fast + " of " + a.timed + " moves were played in under 2 seconds, and " + rushed + " of your mistakes came when rushing or with under 30 seconds left." });
+  }
+  var bpg = a.blunders / G;
+  S.push({ key: "consistency", name: "Avoiding big mistakes", severity: bpg >= 1.5 ? bpg * 8 : 0,
+    status: bpg <= 0.3 ? "strength" : bpg >= 1.5 ? "weak" : "solid",
+    evidence: a.blunders + " blunder" + (a.blunders === 1 ? "" : "s") + " and " + a.mistakes + " mistake" + (a.mistakes === 1 ? "" : "s") + " in " + G + " game" + (G === 1 ? "" : "s") + " (" + bpg.toFixed(1) + " blunders per game)." });
+  return S;
+}
+
+var ADVICE = {
+  opening: {
+    why: "Early slips leave you worse before the real fight starts.",
+    daily: "10 minutes a day on your openings: replay your repertoire lines in Lichess Study or the Opening Explorer.",
+    steps: [
+      "Pick one simple setup for each colour and stick with it for 30 games, for example the London System or Italian Game as White and one solid reply each to 1.e4 and 1.d4 as Black. Fewer openings means you actually learn the ideas.",
+      "In your own games, find the first move where you left the book (this tool marks book moves in brown) and look up what the usual move was.",
+      "Follow three rules for the first 10 moves: develop knights and bishops, fight for the centre, castle early. Avoid moving the same piece twice or bringing the queen out without a reason.",
+      "After each game, write down one thing that surprised you in the opening."]
+  },
+  tactics: {
+    why: "At most levels, games are decided by pieces left hanging and tactics missed.",
+    daily: "15 minutes of puzzles every day: on Lichess choose themes such as Hanging piece, Fork, Pin and Mate in 1 to 2, or use chess.com Puzzles.",
+    steps: [
+      "Do 15 minutes of puzzles daily. Slow and correct beats fast and wrong.",
+      "Before every move run a 20-second safety check: What did their last move threaten? Which of my pieces are undefended? What can they capture or check after my move?",
+      "Look at forcing moves first, for both sides: checks, captures and attacks on undefended pieces.",
+      "Load your own mistakes in this tool and use Try the better move to see what you missed."]
+  },
+  defense: {
+    why: "When you are worse, the players who improve fastest learn to make the position hard rather than panic.",
+    daily: "Replay a position where you were worse and try to hold it: play it out from the explore mode against the engine line.",
+    steps: [
+      "When worse, avoid trading into a lost ending. Keep pieces on and make the opponent find the winning plan.",
+      "Look for counter-threats: checks and attacks on undefended pieces often change the game.",
+      "Use Previous mistake and Try the better move to rehearse the defensive resource you missed.",
+      "Play out lost positions in explore mode and try to survive 15 moves."]
+  },
+  converting: {
+    why: "Winning positions slip away when you relax or go for flashy moves.",
+    daily: "Play two 'convert the win' practice games a week: take a won position from your reviews and play it out safely.",
+    steps: [
+      "When ahead, trade pieces rather than pawns and keep your king safe.",
+      "Before each move ask: what is their best counter-chance? Remove it first.",
+      "Prefer simple, safe moves over complicated ones when you are winning.",
+      "Practise basic checkmates (king and queen, king and rook) so a won ending never gets away."]
+  },
+  endgame: {
+    why: "Endgames are won by precise technique, and small mistakes there are final.",
+    daily: "10 minutes, three times a week, on endgames: start with Lichess Practice and its pawn endgames.",
+    steps: [
+      "Learn king and pawn endings first: opposition, the square rule and key squares.",
+      "Learn the two core rook endings: Lucena (a winning method) and Philidor (a drawing method).",
+      "In endgames, bring the king to the centre and put rooks behind passed pawns.",
+      "After each endgame in your own games, replay it here and look at where the evaluation changed."]
+  },
+  time: {
+    why: "Moves played too fast, or too late, lose points that have nothing to do with chess knowledge.",
+    daily: "Play at a slower time control (15|10 or 10|5) for a week and run your safety check before every capture.",
+    steps: [
+      "Take a breath before every capture or check; a move played in under two seconds is rarely checked.",
+      "Spend extra time at critical moments: when the position changes, after captures and checks, and when lines open.",
+      "Decide your plan early, so you are not thinking from scratch every move.",
+      "Keep a rough budget: aim to still have a third of your time left at move 25."]
+  },
+  consistency: {
+    why: "A single blunder costs far more than many small inaccuracies.",
+    daily: "Before every move, ask one question: does this leave anything undefended or allow a check or capture?",
+    steps: [
+      "After you choose a move, pause and look at what it leaves undefended, then check for their checks and captures.",
+      "Set a simple target: no blunders in your next 10 games.",
+      "Review every blunder in this tool, and write down in one sentence what you missed.",
+      "If your blunders cluster late in games, practise at a slower time control."]
+  }
+};
+
+function renderCoach() {
+  var box = $("coachOut");
+  if (!coachGames.length) {
+    box.innerHTML = '<p class="note">Analyse a game, or import your games and tap \u201cReview my last 5 games\u201d, and I\u2019ll show your strengths, what to work on and a practice plan. Results are stored only on this device.</p>';
+    return;
+  }
+  var a = aggregate(), S = skillList(a), html = "";
+  html += "<p><b>" + a.games + " game" + (a.games === 1 ? "" : "s") + " reviewed.</b> Average accuracy " + a.accuracy.toFixed(0) +
+    "%, roughly " + estRating(a.accuracy) + " strength. " +
+    (a.games < 3 ? "This is a small sample, so treat it as a first impression; review more games for reliable patterns." : "") + "</p>";
+
+  function skillRow(s, label) {
+    return '<div class="skill"><b>' + esc(s.name) + '</b><span class="chip ' + s.status + '">' + label + "</span><small>" + esc(s.evidence) + "</small></div>";
+  }
+  var strong = S.filter(function (s) { return s.status === "strength"; });
+  var weak = S.filter(function (s) { return s.status === "weak"; }).sort(function (x, y) { return y.severity - x.severity; });
+  var solid = S.filter(function (s) { return s.status === "solid"; });
+  var nod = S.filter(function (s) { return s.status === "nodata"; });
+
+  if (strong.length) html += "<h3>What you do well</h3>" + strong.map(function (s) { return skillRow(s, "Strength"); }).join("");
+  if (weak.length) html += "<h3>What needs work</h3>" + weak.map(function (s) { return skillRow(s, "Needs work"); }).join("");
+  if (solid.length) html += "<h3>Steady</h3>" + solid.map(function (s) { return skillRow(s, "Solid"); }).join("");
+  if (nod.length) html += "<h3>Not enough data yet</h3><p>" + nod.map(function (s) { return esc(s.name); }).join(", ") + ".</p>";
+
+  if (weak.length) {
+    html += "<h3>How to improve, step by step</h3>";
+    weak.slice(0, 3).forEach(function (s) {
+      var ad = ADVICE[s.key];
+      html += "<p><b>" + esc(s.name) + ".</b> " + esc(ad.why) + "</p><ul>" + ad.steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+    });
+    html += "<h3>Your 2-week plan</h3><ol>";
+    weak.slice(0, 2).forEach(function (s) { html += "<li>" + esc(ADVICE[s.key].daily) + "</li>"; });
+    html += "<li>Twice a week, load one of your losses here, step to each mistake and use Try the better move. Write one sentence: what I missed and what I will check next time.</li>" +
+            "<li>Play a few games a day at 10|0 or slower, and run your safety check before every move.</li>" +
+            "<li>After two weeks, review your last 5 games again and compare.</li></ol>";
+  } else {
+    html += "<h3>Your 2-week plan</h3><p>Nothing stands out as a clear weakness yet, which is a good sign. To keep improving: do 15 minutes of puzzles daily, review one loss a week with Try the better move, and review your last 5 games again in two weeks.</p>";
+  }
+  box.innerHTML = html;
+}
+
+async function batchReview(n) {
+  var msg = $("coachMsg");
+  if (batchRunning) { batchCancel = true; stopAnalysis(); return; }
+  if (!importGames.length) { msg.className = "msg err"; msg.textContent = "Import your games first (the Import box above), then tap this again."; return; }
+  if (!POOL.workers.length) { msg.className = "msg err"; msg.textContent = "The engine is still loading. Try again in a moment."; return; }
+  batchRunning = true; batchCancel = false; msg.className = "msg";
+  $("bBatch").textContent = "Stop review";
+  var list = importGames.slice(0, n), done = 0;
+  for (var k = 0; k < list.length && !batchCancel; k++) {
+    var g = list[k];
+    msg.textContent = "Reviewing game " + (k + 1) + " of " + list.length + "\u2026";
+    if (!setGame(g.pgn, false)) continue;
+    $("coachSide").value = g.me; flipped = g.me === "b"; render();
+    if (coachGames.some(function (f) { return f.id === gameId && f.side === g.me; })) { done++; continue; }
+    var ok = await analyseGame();
+    if (!ok) break;
+    done++;
+  }
+  var cancelled = batchCancel;
+  batchRunning = false; batchCancel = false;
+  $("bBatch").textContent = "Review my last 5 games";
+  msg.textContent = cancelled ? "Review stopped after " + done + " game" + (done === 1 ? "" : "s") + "." : "Done. Your coach report is below.";
+  renderCoach();
 }
 
 /* =====================================================================
@@ -1390,7 +1895,7 @@ $("impList").addEventListener("click", function (e) {
   if (!b) return;
   var g = importGames[+b.dataset.i];
   if (g && setGame(g.pgn, true)) {
-    flipped = g.me === "b"; render();
+    $("coachSide").value = g.me; flipped = g.me === "b"; render();
     $("stage").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 });
@@ -1414,7 +1919,7 @@ $("bShare").onclick = async function () {
 /* =====================================================================
    BUTTONS, KEYS AND START-UP
    ===================================================================== */
-function go(n) { vari = null; ply = Math.max(0, Math.min(moves.length, n)); render(); }
+function go(n) { vari = null; clearPick(); ply = Math.max(0, Math.min(moves.length, n)); render(); }
 function jumpBad(dir) {
   for (var i = ply + dir; i >= 1 && i <= moves.length; i += dir) {
     var c = classify(i);
@@ -1482,6 +1987,12 @@ try {
   if (su) $("impUser").value = su;
   if (ss) $("impSrc").value = ss;
 } catch (e) {}
+
+$("board").addEventListener("click", onTap);
+$("bBatch").onclick = function () { batchReview(5); };
+$("coachSide").onchange = function () { if (labelsReady) recordFacts(); };
+$("bCoachClear").onclick = function () { coachGames = []; saveCoach(); renderCoach(); $("coachMsg").textContent = "Coach history cleared."; };
+renderCoach();
 
 // A shared link carries the game after "#g="
 var shared = null;
