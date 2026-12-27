@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chess game review</title>
+<meta name="claude:search" content="A chess game analyser. Paste a game in PGN format, press Analyse and the Stockfish engine scores every position. An evaluation bar shows who is winning and an arrow shows the engine’s best move. Every move is labelled from best to blunder, with an accuracy score for each player, and a graph of the whole game that you can tap to jump to any moment. It estimates a game rating for each player and lets you play through the engine’s suggested lines on the board. Moves can be labelled brilliant or book. Works on phones. Similar in spirit to the game review on chess.com or Lichess analysis.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root {
+  --bg: #eef1f2; --text: #16262b; --muted: #5d7076;
+  --light: #dfe6e3; --dark: #5f8a8b;
+  --pick: rgba(224,185,74,.75); --check: rgba(205,60,50,.75);
+  --btn: #16262b; --btn-text: #eef1f2;
+  --white-piece: #ffffff; --black-piece: #1a1f21;
+  --bar-dark: #26333a; --bar-light: #f4f4f2; --arrow: #e8890c;
+  --c-brilliant: #1baca6; --c-book: #a07a4f; --c-best: #2e8b57; --c-good: #4f9a67; --c-inacc: #b89200; --c-mistake: #e8890c; --c-blunder: #d33a2c;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a1d; --text: #e6eeee; --muted: #8fa3a6;
+    --light: #cfd9d6; --dark: #3e6567;
+    --btn: #e6eeee; --btn-text: #0f1a1d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a1d; --text: #e6eeee; --muted: #8fa3a6;
+  --light: #cfd9d6; --dark: #3e6567;
+  --btn: #e6eeee; --btn-text: #0f1a1d;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column; align-items: center; padding: 16px;
+}
+main { width: 100%; max-width: 480px; }
+h1 { font-size: 1.25rem; margin: 0 0 2px; }
+#players { color: var(--muted); margin: 0 0 12px; font-size: .9rem; min-height: 1.3em; }
+
+/* The evaluation bar sits to the left of the board */
+.stage { display: flex; gap: 8px; width: 100%; align-items: stretch; }
+#bar { width: 18px; flex: none; border-radius: 5px; background: var(--bar-dark); position: relative; overflow: hidden; }
+#fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: var(--bar-light); transition: height .25s; }
+.bw { position: relative; flex: 1; min-width: 0; aspect-ratio: 1; }
+#board {
+  width: 100%; height: 100%;
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr));
+  border-radius: 6px; overflow: hidden;
+}
+#arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sq {
+  position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0;
+  font-size: clamp(26px, 9vw, 50px); line-height: 1;
+}
+.sq.l { background: var(--light); }
+.sq.d { background: var(--dark); }
+.sq.last::before { content: ""; position: absolute; inset: 0; background: var(--pick); }
+.sq.chk::before  { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--check) 30%, transparent 75%); }
+.pc { position: relative; z-index: 1; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; }
+.pc.w { color: var(--white-piece); -webkit-text-stroke: 1.2px #1a1f21; }
+.pc.b { color: var(--black-piece); -webkit-text-stroke: 1px #000; }
+
+#status { font-weight: 600; margin: 14px 0 2px; min-height: 1.5em; }
+#evalline { color: var(--muted); margin: 0 0 10px; min-height: 1.4em; font-size: .95rem; }
+.row { display: flex; gap: 8px; margin-bottom: 8px; }
+button, select {
+  flex: 1; padding: 12px 8px; font: inherit; font-weight: 600;
+  background: var(--btn); color: var(--btn-text);
+  border: 0; border-radius: 8px; cursor: pointer;
+}
+select { flex: none; width: 46%; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--pick); outline-offset: 2px; }
+button.ghost { background: transparent; color: var(--text); border: 2px solid var(--text); }
+
+h2 { font-size: .95rem; margin: 18px 0 6px; }
+#moves {
+  position: relative; max-height: 168px; overflow-y: auto;
+  padding: 8px 10px; border-radius: 8px; line-height: 2;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.num { color: var(--muted); margin: 0 2px 0 6px; font-size: .9rem; }
+.mv {
+  flex: none; display: inline-block; padding: 2px 7px; margin: 0;
+  background: transparent; color: var(--text); font-weight: 500; font-size: .95rem; border-radius: 5px;
+}
+.mv.now { background: var(--pick); color: #16262b; font-weight: 700; }
+
+#engine { margin: 0 0 8px; font-size: .9rem; color: var(--muted); }
+#engine.err { color: #c0392b; }
+#engine.ok { color: #2e8b57; }
+#prog { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; display: none; margin-bottom: 8px; }
+#progfill { height: 100%; width: 0; background: var(--arrow); transition: width .2s; }
+
+#graph { display: block; width: 100%; height: auto; border-radius: 8px; touch-action: pan-y; cursor: pointer; }
+.sq.pick::before { content: ""; position: absolute; inset: 0; background: var(--pick); }
+.sq.dot::after { content: ""; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(22,38,43,.35); }
+.sq.cap::after { content: ""; position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(22,38,43,.35); }
+#lineBox { margin: 0 0 10px; }
+#lineText { padding: 8px 10px; border-radius: 8px; line-height: 2; min-height: 2.6em; font-size: .95rem;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.gr { font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+.mv[data-k]::after { margin-left: 2px; font-weight: 800; }
+.mv[data-k="brilliant"]::after { content: "!!"; color: var(--c-brilliant); }
+.mv[data-k="book"] { color: var(--c-book); }
+.mv[data-k="inaccuracy"]::after { content: "?!"; color: var(--c-inacc); }
+.mv[data-k="mistake"]::after { content: "?"; color: var(--c-mistake); }
+.mv[data-k="blunder"]::after { content: "??"; color: var(--c-blunder); }
+
+#verdict {
+  display: none; margin: 0 0 10px; padding: 10px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 7%, transparent); font-size: .95rem; line-height: 1.45;
+}
+.vt { font-weight: 800; margin-right: 6px; }
+
+.sumgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sc { padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); min-width: 0; }
+.who { font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc { font-size: 1.9rem; font-weight: 800; line-height: 1.2; }
+.lbl { font-size: .8rem; color: var(--muted); margin-bottom: 8px; }
+.cnt { display: flex; justify-content: space-between; font-size: .9rem; padding: 2px 0; }
+
+textarea {
+  width: 100%; min-height: 110px; padding: 10px; font: inherit; font-size: .9rem;
+  color: var(--text); background: transparent;
+  border: 2px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: 8px; resize: vertical;
+}
+#msg { color: var(--muted); font-size: .9rem; min-height: 1.4em; margin: 8px 0 0; }
+#msg.err { color: #c0392b; }
+.note { color: var(--muted); font-size: .85rem; margin-top: 16px; }
+.note a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chess game analyser</h1>
+  <p id="players"></p>
+
+  <div class="stage">
+    <div id="bar" aria-hidden="true"><div id="fill"></div></div>
+    <div class="bw">
+      <div id="board" role="img" aria-label="Chess board"></div>
+      <svg id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg>
+    </div>
+  </div>
+  <div id="status" aria-live="polite"></div>
+  <div id="evalline"></div>
+  <div id="verdict" aria-live="polite"></div>
+  <div id="lineBox">
+    <div id="lineText"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="bTry" class="ghost" style="display:none"></button>
+      <button id="bBackGame" class="ghost" style="display:none">Back to the game</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <button id="bStart">Start</button>
+    <button id="bBack">Back</button>
+    <button id="bNext">Next</button>
+    <button id="bEnd">End</button>
+  </div>
+  <div class="row">
+    <button id="bPrevM" class="ghost" disabled>Previous mistake</button>
+    <button id="bNextM" class="ghost" disabled>Next mistake</button>
+  </div>
+  <div class="row"><button id="bFlip" class="ghost">Flip board</button></div>
+
+  <h2>Evaluation graph</h2>
+  <svg id="graph" viewBox="0 0 480 140" role="img" aria-label="Evaluation graph. Tap or drag to jump to a move."></svg>
+  <p class="note" style="margin-top:6px">White’s winning chance through the game. Tap or drag to jump to a moment. Orange and red dots mark mistakes and blunders, and teal dots mark brilliant moves.</p>
+
+  <h2>Engine</h2>
+  <p id="engine"></p>
+  <div id="prog"><div id="progfill"></div></div>
+  <div class="row">
+    <select id="depth" aria-label="Analysis depth">
+      <option value="8">Quick</option>
+      <option value="10" selected>Standard</option>
+      <option value="12">Deep (slow)</option>
+    </select>
+    <button id="bAnalyse" disabled>Analyse game</button>
+  </div>
+  <div class="row">
+    <select id="strict" aria-label="How strict the move labels are" style="width:100%">
+      <option value="standard" selected>Labels: standard</option>
+      <option value="relaxed">Labels: relaxed (more forgiving)</option>
+    </select>
+  </div>
+
+  <div id="summary"></div>
+
+  <h2>Moves</h2>
+  <div id="moves"></div>
+
+  <h2>Load a game</h2>
+  <textarea id="pgn" placeholder="Paste a game in PGN format here…" aria-label="PGN text"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button id="bLoad">Load this game</button>
+    <button id="bSample" class="ghost">Load sample game</button>
+  </div>
+  <p id="msg"></p>
+
+  <p class="note">Free chess game review that runs entirely on your device.</p>
+  <p class="note">Games are analysed in your browser and are never uploaded. Built with <a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD licence) and <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, a web build of <a href="https://stockfishchess.org">Stockfish</a> (GPL v3 licence; source available at those links). Not affiliated with chess.com or Lichess.</p>
+</main>
+
+<script src="chess.min.js"></script>
+<script>window.Chess || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"><\/script>');</script>
+<script>
+var SAMPLE = [
+  '[Event "Opera House, Paris"]', '[Date "1858.??.??"]',
+  '[White "Paul Morphy"]', '[Black "Duke of Brunswick and Count Isouard"]', '[Result "1-0"]', '',
+  '1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7',
+  '8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7',
+  '14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0'
+].join("\n");
+
+var GLYPH = { k: "\u265A\uFE0E", q: "\u265B\uFE0E", r: "\u265C\uFE0E",
+              b: "\u265D\uFE0E", n: "\u265E\uFE0E", p: "\u265F\uFE0E" };
+var FILES = "abcdefgh";
+
+var moves = [], fens = [], evals = [];
+var ply = 0, flipped = false;
+var runId = 0, analysing = false;
+var names = { w: "White", b: "Black" };
+var vari = null;      // the line you are exploring, or null when viewing the game
+var elos = { w: "", b: "" };
+var swingCache = {};   // remembers sacrifice checks so they are only worked out once
+var checked = {};   // careful re-checks of flagged moves, by move number
+
+var $ = function (id) { return document.getElementById(id); };
+
+/* ---------- 1. READING A GAME (same as step 2) ---------- */
+var lastError = "", lastNote = "";
+function loadPGN(text) {
+  lastError = ""; lastNote = "";
+  var header = {};
+  var body = text.replace(/\r\n?/g, "\n")
+    .replace(/\[(\w+)\s+"([^"]*)"\s*\]/g, function (_, k, v) { header[k] = v; return " "; })
+    .replace(/\{[^}]*\}/g, " ")
+    .replace(/;[^\n]*/g, " ")
+    .replace(/\([^()]*\)/g, " ")
+    .replace(/\([^()]*\)/g, " ")
+    .replace(/\$\d+/g, " ")
+    .replace(/\d+\s*\.(\s*\.\.)?/g, " ")
+    .replace(/1-0|0-1|1\/2-1\/2|\*/g, " ");
+  var tokens = body.split(/\s+/).filter(Boolean);
+  if (!tokens.length) { lastError = "No moves found. Make sure you copied the PGN, not just a link."; return null; }
+
+  var g = header.FEN ? new Chess(header.FEN) : new Chess();
+  var snaps = [g.fen()], list = [];
+  for (var i = 0; i < tokens.length; i++) {
+    var t = tokens[i].replace(/[!?]+$/, "");
+    if (!t) continue;
+    var m = g.move(t, { sloppy: true });
+    if (!m) { lastNote = " Stopped at \u201c" + tokens[i] + "\u201d because it isn\u2019t a legal move there."; break; }
+    list.push(m); snaps.push(g.fen());
+  }
+  if (!list.length) { lastError = "Couldn\u2019t play the first move \u201c" + tokens[0] + "\u201d. Check that this is a chess PGN."; return null; }
+  return { moves: list, fens: snaps, header: header };
+}
+
+function setGame(text) {
+  var res = loadPGN(text);
+  var msg = $("msg");
+  if (!res) {
+    msg.className = "err";
+    msg.textContent = lastError || "Couldn\u2019t read that game.";
+    return;
+  }
+  runId++;                       // stops any analysis still running on the old game
+  moves = res.moves; fens = res.fens; evals = []; checked = {}; swingCache = {}; vari = null; ply = 0;
+  var w = res.header.White || "White", b = res.header.Black || "Black";
+  names = { w: w, b: b };
+  elos = { w: res.header.WhiteElo || "", b: res.header.BlackElo || "" };
+  var r = res.header.Result ? " \u00b7 " + res.header.Result : "";
+  $("players").textContent = w + " vs " + b + r;
+  msg.className = "";
+  msg.textContent = "Loaded " + moves.length + " moves." + lastNote;
+  buildMoveList();
+  refreshLabels();
+  render();
+}
+
+function buildMoveList() {
+  var box = $("moves");
+  box.innerHTML = "";
+  var n = 1;
+  if (moves[0].color === "b") addNum(box, "1\u2026");
+  moves.forEach(function (m, i) {
+    if (m.color === "w") addNum(box, n + ".");
+    var b = document.createElement("button");
+    b.className = "mv"; b.dataset.ply = i + 1; b.textContent = m.san;
+    box.appendChild(b);
+    if (m.color === "b") n++;
+  });
+}
+function addNum(box, text) {
+  var s = document.createElement("span");
+  s.className = "num"; s.textContent = text;
+  box.appendChild(s);
+}
+$("moves").addEventListener("click", function (e) {
+  var p = e.target.dataset && e.target.dataset.ply;
+  if (p) { vari = null; ply = +p; render(); }
+});
+
+/* ---------- 2. DRAWING THE BOARD ---------- */
+function kingSquare(pos, color) {
+  var b = pos.board();
+  for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+    var p = b[r][c];
+    if (p && p.type === "k" && p.color === color) return FILES[c] + (8 - r);
+  }
+  return null;
+}
+
+function render() {
+  var pos = vari ? vari.g : new Chess(fens[ply]);
+  var vh = vari ? vari.g.history({ verbose: true }) : null;
+  var last = vari ? (vh.length ? vh[vh.length - 1] : null) : (ply > 0 ? moves[ply - 1] : null);
+  var chk = pos.in_check() ? kingSquare(pos, pos.turn()) : null;
+  var boardEl = $("board");
+  boardEl.innerHTML = "";
+
+  for (var i = 0; i < 8; i++) {
+    for (var j = 0; j < 8; j++) {
+      var file = flipped ? 7 - j : j;
+      var rank = flipped ? i : 7 - i;
+      var name = FILES[file] + (rank + 1);
+      var piece = pos.get(name);
+      var div = document.createElement("div");
+      div.className = "sq " + ((file + rank) % 2 === 0 ? "d" : "l");
+      if (last && (name === last.from || name === last.to)) div.classList.add("last");
+      if (name === chk) div.classList.add("chk");
+      if (vari) {
+        div.dataset.sq = name;
+        div.addEventListener("click", onVariTap);
+        if (name === vari.sel) div.classList.add("pick");
+        if (vari.targets.indexOf(name) !== -1) div.classList.add(piece ? "cap" : "dot");
+      }
+      if (piece) {
+        var s = document.createElement("span");
+        s.className = "pc " + piece.color;
+        s.textContent = GLYPH[piece.type];
+        div.appendChild(s);
+      }
+      boardEl.appendChild(div);
+    }
+  }
+
+  var text;
+  if (vari) text = "Exploring a line \u00b7 " + (pos.turn() === "w" ? "White" : "Black") + " to move" + (pos.in_checkmate() ? " \u00b7 Checkmate" : "");
+  else if (ply === 0) text = "Start position";
+  else {
+    var num = Math.floor((ply - 1) / 2) + 1;
+    text = "Move " + ply + " of " + moves.length + ": " + (last.color === "w" ? num + ". " : num + "\u2026 ") + last.san;
+  }
+  if (!vari && ply === moves.length && pos.in_checkmate()) text += " \u00b7 Checkmate";
+  $("status").textContent = text;
+
+  if (vari) {
+    $("bStart").textContent = "Exit";
+    $("bStart").disabled = $("bBack").disabled = false;
+    $("bNext").disabled = $("bEnd").disabled = !vari.redo.length;
+  } else {
+    $("bStart").textContent = "Start";
+    $("bStart").disabled = $("bBack").disabled = ply === 0;
+    $("bNext").disabled = $("bEnd").disabled = ply === moves.length;
+  }
+
+  var items = $("moves").querySelectorAll(".mv");
+  for (var k = 0; k < items.length; k++) {
+    var on = +items[k].dataset.ply === ply;
+    items[k].classList.toggle("now", on);
+    if (on) { var c = $("moves"); c.scrollTop = items[k].offsetTop - c.clientHeight / 2; }
+  }
+  showEval();
+}
+
+/* ---------- 3. THE EVALUATION BAR, SCORE AND ARROW ---------- */
+// Turns a centipawn score into "chance White wins" (0 to 100). This is the formula Lichess publishes.
+function winPct(cp) { return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1); }
+
+function fmt(e) {
+  if (e.mate !== null) return (e.mate > 0 ? "+" : "\u2212") + "M" + Math.abs(e.mate);
+  var v = e.cp / 100;
+  return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
+}
+
+function squareCentre(sq) {
+  var f = FILES.indexOf(sq[0]), r = +sq[1] - 1;
+  return { x: (flipped ? 7 - f : f) + 0.5, y: (flipped ? r : 7 - r) + 0.5 };
+}
+
+function drawArrow(uci) {
+  var a = squareCentre(uci.slice(0, 2)), b = squareCentre(uci.slice(2, 4));
+  var dx = b.x - a.x, dy = b.y - a.y, len = Math.sqrt(dx * dx + dy * dy);
+  var ux = dx / len, uy = dy / len, px = -uy, py = ux;
+  var head = 0.38, tip = { x: b.x - ux * 0.06, y: b.y - uy * 0.06 };
+  var base = { x: tip.x - ux * head, y: tip.y - uy * head };
+  var svg = '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + base.x + '" y2="' + base.y +
+    '" stroke="var(--arrow)" stroke-width="0.16" stroke-linecap="round" opacity="0.9"/>' +
+    '<polygon fill="var(--arrow)" opacity="0.9" points="' + tip.x + "," + tip.y + " " +
+    (base.x + px * 0.22) + "," + (base.y + py * 0.22) + " " +
+    (base.x - px * 0.22) + "," + (base.y - py * 0.22) + '"/>';
+  $("arrow").innerHTML = svg;
+}
+
+function showEval() {
+  var e = vari ? vari.ev : evals[ply], fill = $("fill"), line = $("evalline");
+  showVerdict();
+  drawGraph();
+  showLine();
+  $("arrow").innerHTML = "";
+  fill.style.top = flipped ? "0" : "auto";
+  fill.style.bottom = flipped ? "auto" : "0";
+  if (!e) {
+    fill.style.height = "50%";
+    line.textContent = vari ? (analysing ? "The engine is busy with the full analysis\u2026" : "Thinking\u2026") : analysing ? "Analysing\u2026" : "Not analysed yet. Tap Analyse game.";
+    return;
+  }
+  fill.style.height = winPct(e.cp) + "%";
+  line.textContent = "Evaluation " + fmt(e) + (e.san ? " \u00b7 Engine suggests " + e.san : "");
+  if (e.best) drawArrow(e.best);
+}
+
+/* ---------- 3b. LABELLING EVERY MOVE ---------- */
+var LABELS = {
+  brilliant:  { name: "Brilliant", mark: "!!" },
+  book:       { name: "Book" },
+  best:       { name: "Best" },
+  good:       { name: "Good" },
+  inaccuracy: { name: "Inaccuracy", mark: "?!" },
+  mistake:    { name: "Mistake", mark: "?" },
+  blunder:    { name: "Blunder", mark: "??" }
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+}
+
+// Chance (0 to 100) that the player who just moved is winning.
+function chanceFor(color, e) { var p = winPct(e.cp); return color === "w" ? p : 100 - p; }
+
+// Judge one move by how much winning chance it gave away.
+// i = number of moves played, so 1 is White's first move.
+function classify(i) {
+  var before = evals[i - 1], after = evals[i], m = moves[i - 1];
+  if (!before || !after) return null;
+  var pB = chanceFor(m.color, before), pA = chanceFor(m.color, after);
+  var ck = checked[i];   // a careful same-depth check overrides the quick comparison
+  if (ck) { pB = chanceFor(m.color, ck.best); pA = chanceFor(m.color, ck.played); }
+  var loss = Math.max(0, pB - pA);
+  var T = $("strict").value === "relaxed" ? [8, 16, 28] : [5, 10, 20];   // where each label starts, in points of winning chance
+  var uci = m.from + m.to + (m.promotion || "");
+  var kind = (uci === (ck ? ck.best.best : before.best) || loss < 1) ? "best"
+           : loss < T[0] ? "good"
+           : loss < T[1] ? "inaccuracy"
+           : loss < T[2] ? "mistake" : "blunder";
+  // Accuracy per move: the formula Lichess publishes
+  var bk = bookName(i), extra = null;
+  if (bk && loss < 15) { kind = "book"; loss = 0; extra = bk; }          // opening theory is never an error
+  else if (loss < 2 && isBrilliant(i, pB, pA)) kind = "brilliant";
+  var acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+  return { kind: kind, loss: loss, pB: pB, pA: pA, acc: acc, book: extra, better: uci === (ck ? ck.best.best : before.best) ? null : (ck ? ck.best.san : before.san) };
+}
+
+// ----- Opening book: a compact list of well-known lines. A "|" marks where the opening gets its name. -----
+var OPENINGS = [
+  ["King\u2019s Pawn Opening", "e4"], ["Queen\u2019s Pawn Opening", "d4"], ["English Opening", "c4"],
+  ["R\u00e9ti Opening", "Nf3"], ["Bird\u2019s Opening", "f4"], ["Larsen\u2019s Opening", "b3"],
+  ["Open Game", "e4 | e5"], ["King\u2019s Knight Opening", "e4 e5 | Nf3"],
+  ["Italian Game", "e4 e5 Nf3 Nc6 | Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O"],
+  ["Evans Gambit", "e4 e5 Nf3 Nc6 Bc4 Bc5 | b4 Bxb4 c3 Ba5 d4 exd4 O-O"],
+  ["Two Knights Defense", "e4 e5 Nf3 Nc6 Bc4 | Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4"],
+  ["Two Knights Defense", "e4 e5 Nf3 Nc6 Bc4 Nf6 | d3 Bc5 c3 d6 O-O O-O"],
+  ["Ruy Lopez", "e4 e5 Nf3 Nc6 | Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3"],
+  ["Ruy Lopez: Berlin Defense", "e4 e5 Nf3 Nc6 Bb5 | Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8"],
+  ["Ruy Lopez: Exchange Variation", "e4 e5 Nf3 Nc6 Bb5 a6 | Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1"],
+  ["Ruy Lopez: Open Variation", "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O | Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Bc5 Nbd2 O-O Bc2"],
+  ["Scotch Game", "e4 e5 Nf3 Nc6 | d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6"],
+  ["Scotch Game: Classical", "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 | Bc5 Be3 Qf6 c3 Nge7 Bc4 Ne5 Be2 Qg6"],
+  ["Petrov\u2019s Defense", "e4 e5 Nf3 | Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4 Be2 O-O Nc3 Bf5"],
+  ["Philidor Defense", "e4 e5 Nf3 | d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O"],
+  ["Four Knights Game", "e4 e5 Nf3 Nc6 | Nc3 Nf6 Bb5 Bb4 O-O O-O d3 d6 Bg5 Bxc3 bxc3 Qe7"],
+  ["Four Knights: Scotch Variation", "e4 e5 Nf3 Nc6 Nc3 Nf6 | d4 exd4 Nxd4 Bb4 Nxc6 bxc6 Bd3 d5 exd5 cxd5 O-O O-O"],
+  ["Ponziani Opening", "e4 e5 Nf3 Nc6 | c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5 Ng6"],
+  ["Vienna Game", "e4 e5 | Nc3 Nf6 Bc4 Nxe4 Qh5 Nd6 Bb3 Be7"],
+  ["King\u2019s Gambit", "e4 e5 | f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6 d4 Nh5"],
+  ["King\u2019s Gambit Declined", "e4 e5 f4 | Bc5 Nf3 d6 c3 Nf6 d4 exd4"],
+  ["Bishop\u2019s Opening", "e4 e5 | Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6 Nc3 O-O"],
+  ["Center Game", "e4 e5 | d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O O-O-O Re8"],
+  ["Sicilian Defense", "e4 | c5"],
+  ["Sicilian: Open", "e4 c5 | Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3"],
+  ["Sicilian: Najdorf", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7"],
+  ["Sicilian: Dragon", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O Rc8 Bb3 Ne5"],
+  ["Sicilian: Scheveningen", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | e6 Be2 Be7 O-O O-O f4 Nc6 Be3 a6"],
+  ["Sicilian: Sveshnikov", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 | e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7 Bxf6 Bxf6 c3 O-O"],
+  ["Sicilian: Classical", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 | Nf6 Nc3 d6 Bg5 e6 Qd2 a6 O-O-O Bd7 f4 Be7"],
+  ["Sicilian: Taimanov", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 | Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O Bb4"],
+  ["Sicilian: Kan", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 | a6 Bd3 Nf6 O-O Qc7 Qe2 d6 c4 g6"],
+  ["Sicilian: Alapin", "e4 c5 | c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6"],
+  ["Sicilian: Closed", "e4 c5 | Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3 e6 Qd2 Nge7"],
+  ["Sicilian: Smith-Morra Gambit", "e4 c5 | d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7"],
+  ["Sicilian: Rossolimo", "e4 c5 Nf3 Nc6 | Bb5 g6 O-O Bg7 Re1 e5"],
+  ["French Defense", "e4 | e6 d4 d5"],
+  ["French: Advance", "e4 e6 d4 d5 | e5 c5 c3 Nc6 Nf3 Qb6 a3 Nh6 b4 cxd4 cxd4 Nf5"],
+  ["French: Exchange", "e4 e6 d4 d5 | exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4"],
+  ["French: Tarrasch", "e4 e6 d4 d5 | Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6"],
+  ["French: Winawer", "e4 e6 d4 d5 Nc3 | Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 Qc7"],
+  ["French: Classical", "e4 e6 d4 d5 Nc3 | Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5"],
+  ["Caro-Kann Defense", "e4 | c6 d4 d5"],
+  ["Caro-Kann: Advance", "e4 c6 d4 d5 | e5 Bf5 Nf3 e6 Be2 c5 Be3"],
+  ["Caro-Kann: Exchange", "e4 c6 d4 d5 | exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4 Bg4 Qb3 Qd7 Nd2 e6"],
+  ["Caro-Kann: Classical", "e4 c6 d4 d5 | Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6"],
+  ["Caro-Kann: Panov Attack", "e4 c6 d4 d5 exd5 cxd5 | c4 Nf6 Nc3 e6 Nf3 Be7 cxd5 Nxd5 Bd3 Nc6 O-O O-O"],
+  ["Pirc Defense", "e4 | d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O Bd3 Na6"],
+  ["Modern Defense", "e4 | g6 d4 Bg7 Nc3 d6"],
+  ["Scandinavian Defense", "e4 | d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5"],
+  ["Alekhine Defense", "e4 | Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 h3 Bh5 c4 Nb6"],
+  ["Queen\u2019s Gambit", "d4 d5 | c4"],
+  ["Queen\u2019s Gambit Declined", "d4 d5 c4 | e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6"],
+  ["Queen\u2019s Gambit Declined: Exchange", "d4 d5 c4 e6 Nc3 Nf6 | cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nf3 Nf8"],
+  ["Queen\u2019s Gambit Accepted", "d4 d5 c4 | dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6"],
+  ["Slav Defense", "d4 d5 c4 | c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O O-O Qe2 Nbd7"],
+  ["Semi-Slav Defense", "d4 d5 c4 c6 Nf3 Nf6 Nc3 | e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 a6 e4 c5"],
+  ["London System", "d4 d5 | Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Nbd2 c5 c3 Nc6 Bd3"],
+  ["London System", "d4 Nf6 | Bf4 d5 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O"],
+  ["Colle System", "d4 d5 | Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6 Nbd2 Bd6 O-O O-O dxc5 Bxc5 e4"],
+  ["Indian Defense", "d4 | Nf6"],
+  ["Queen\u2019s Indian Defense", "d4 Nf6 c4 e6 Nf3 | b6 g3 Ba6 b3 Bb4+ Bd2 Be7 Bg2 c6 Bc3 d5 Ne5 Nfd7"],
+  ["Nimzo-Indian Defense", "d4 Nf6 c4 e6 Nc3 | Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7"],
+  ["Nimzo-Indian: Classical", "d4 Nf6 c4 e6 Nc3 Bb4 | Qc2 O-O a3 Bxc3+ Qxc3 b6 Bg5 Bb7 e3 d6 f3 Nbd7"],
+  ["King\u2019s Indian Defense", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 | Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Nd3 f5 Bd2 Nf6"],
+  ["Gr\u00fcnfeld Defense", "d4 Nf6 c4 g6 Nc3 | d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5"],
+  ["Benoni Defense", "d4 Nf6 c4 c5 | d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8"],
+  ["Catalan Opening", "d4 Nf6 c4 e6 | g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7"],
+  ["Dutch Defense", "d4 | f5 g3 Nf6 Bg2 e6 Nf3 Be7 O-O O-O c4 d6 Nc3 Qe8"],
+  ["Dutch: Stonewall", "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O | d5"],
+  ["English: Symmetrical", "c4 c5 | Nf3 Nf6 Nc3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O e5"],
+  ["English: Reversed Sicilian", "c4 e5 | Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7 d3 O-O"],
+  ["King\u2019s Indian Attack", "Nf3 d5 | g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5"],
+  ["Bird\u2019s Opening", "f4 | d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O d3 c5"]
+];
+
+function normSan(s) { return s.replace(/[+#?!]/g, ""); }
+
+function buildBook() {
+  var map = {};
+  OPENINGS.forEach(function (o) {
+    var parts = o[1].split("|");
+    var head = parts[0].trim().split(/\s+/).filter(Boolean);
+    var tail = parts.length > 1 ? parts[1].trim().split(/\s+/).filter(Boolean) : [];
+    var all = head.concat(tail);
+    for (var k = 1; k <= all.length; k++) {
+      var key = all.slice(0, k).join(" ");
+      if (k > head.length || !map[key]) map[key] = o[0];   // the part after "|" names the opening
+    }
+  });
+  return map;
+}
+var BOOK = null;
+
+// Name of the opening if move i (1 = White's first) is still in the book, otherwise null.
+function bookName(i) {
+  if (!BOOK) BOOK = buildBook();
+  if (i > 24 || fens[0].indexOf("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR") !== 0) return null;
+  var key = moves.slice(0, i).map(function (m) { return normSan(m.san); }).join(" ");
+  return BOOK[key] || null;
+}
+
+// ----- Brilliant moves: a strong move that gives up a lot of material and still works -----
+var PIECE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+function material(fen, color) {
+  var rows = fen.split(" ")[0], sum = 0;
+  for (var k = 0; k < rows.length; k++) {
+    var ch = rows[k], low = ch.toLowerCase();
+    if (PIECE[low] && ((ch === low) === (color === "b"))) sum += PIECE[low];
+  }
+  return sum;
+}
+
+// How much material the mover ends up behind after the engine's next few moves (negative = a sacrifice).
+function sacSwing(i) {
+  if (swingCache[i] !== undefined) return swingCache[i];
+  var after = evals[i], m = moves[i - 1], res = null;
+  if (after && after.pv && after.pv.length >= 2) {
+    var limit = Math.min(4, after.pv.length);
+    if (limit % 2) limit--;
+    var g = new Chess(fens[i]), ok = true;
+    for (var k = 0; k < limit; k++) {
+      var u = after.pv[k];
+      if (!g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u.length > 4 ? u[4] : undefined })) { ok = false; break; }
+    }
+    if (ok) {
+      var me = m.color, you = me === "w" ? "b" : "w";
+      res = (material(g.fen(), me) - material(g.fen(), you)) - (material(fens[i - 1], me) - material(fens[i - 1], you));
+    }
+  }
+  swingCache[i] = res;
+  return res;
+}
+function isBrilliant(i, pB, pA) {
+  if (pB > 93 || pA < 40) return false;   // not when already crushing, and the sacrifice has to work
+  var s = sacSwing(i);
+  return s !== null && s <= -3;
+}
+
+// ----- Game accuracy, worked out the way Lichess does it (a blend of two averages) -----
+function stdDev(a) {
+  var m = a.reduce(function (x, y) { return x + y; }, 0) / a.length;
+  return Math.sqrt(a.reduce(function (x, y) { return x + (y - m) * (y - m); }, 0) / a.length);
+}
+function moveWeights() {
+  var wp = evals.map(function (e) { return winPct(e.cp); });
+  var size = Math.max(2, Math.min(8, Math.floor(wp.length / 10))), wins = [], k;
+  for (k = 0; k < size - 2; k++) wins.push(wp.slice(0, size));
+  for (k = 0; k + size <= wp.length; k++) wins.push(wp.slice(k, k + size));
+  return wins.map(function (w) { return Math.max(0.5, Math.min(12, stdDev(w))); });   // quiet stretches count for less
+}
+function gameAccuracy(list, weights) {
+  if (!list.length) return 0;
+  var sw = 0, swa = 0, inv = 0;
+  list.forEach(function (it) {
+    var w = weights[it.i - 1] || 1, a = Math.max(it.a, 0.5);
+    sw += w; swa += a * w; inv += 1 / a;
+  });
+  return (swa / sw + list.length / inv) / 2;   // weighted average and harmonic average, blended
+}
+
+function emptyStats() { return { n: 0, acc: 0, list: [], final: 0, brilliant: 0, book: 0, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 }; }
+
+// Colour the move list, then build the summary once every move has a label.
+function refreshLabels() {
+  var btns = $("moves").querySelectorAll(".mv");
+  var st = { w: emptyStats(), b: emptyStats() }, done = moves.length > 0;
+  for (var i = 1; i <= moves.length; i++) {
+    var c = classify(i), btn = btns[i - 1];
+    if (!c) { btn.dataset.k = ""; done = false; continue; }
+    btn.dataset.k = c.kind;
+    var s = st[moves[i - 1].color];
+    s.n++; s.acc += c.acc; s.list.push({ i: i, a: c.acc }); s[c.kind]++;
+  }
+  if (done) {
+    var wts = moveWeights();
+    st.w.final = gameAccuracy(st.w.list, wts);
+    st.b.final = gameAccuracy(st.b.list, wts);
+  }
+  $("bPrevM").disabled = $("bNextM").disabled = !done;
+  buildSummary(done ? st : null);
+  drawGraph();
+}
+
+// Rough rating estimate from accuracy. The anchor points are approximate; chess.com uses its own private method.
+var RATE = [[30, 300], [45, 500], [55, 700], [65, 1000], [75, 1400], [82, 1700], [88, 2000], [93, 2300], [97, 2600], [100, 2800]];
+function estRating(acc) {
+  if (acc <= RATE[0][0]) return RATE[0][1];
+  for (var i = 1; i < RATE.length; i++) {
+    if (acc <= RATE[i][0]) {
+      var a = RATE[i - 1], b = RATE[i];
+      return Math.round((a[1] + (b[1] - a[1]) * (acc - a[0]) / (b[0] - a[0])) / 50) * 50;
+    }
+  }
+  return RATE[RATE.length - 1][1];
+}
+
+function cntRow(label, n, colour) {
+  return '<div class="cnt"><span>' + label + '</span><b style="color:' + (n ? "var(--c-" + colour + ")" : "inherit") + '">' + n + "</b></div>";
+}
+function sideCard(side, st) {
+  var s = st[side], a = s.final || 0;
+  return '<div class="sc"><div class="who">' + esc(names[side]) + " (" + (side === "w" ? "White" : "Black") + ")</div>" +
+    '<div class="acc">' + a.toFixed(1) + '%</div><div class="lbl">accuracy</div>' +
+    '<div class="gr">\u2248 ' + estRating(a) + (s.n < 10 ? "*" : "") + '</div><div class="lbl">game rating (estimate)</div>' +
+    (elos[side] ? '<div class="cnt"><span>Listed rating</span><b>' + esc(elos[side]) + "</b></div>" : "") +
+    cntRow("Brilliant", s.brilliant, "brilliant") + cntRow("Blunders", s.blunder, "blunder") + cntRow("Mistakes", s.mistake, "mistake") +
+    cntRow("Inaccuracies", s.inaccuracy, "inacc") + cntRow("Book moves", s.book, "book") + "</div>";
+}
+function buildSummary(st) {
+  var box = $("summary");
+  if (!st) { box.innerHTML = ""; return; }
+  box.innerHTML = "<h2>Game review</h2>" +
+    '<div class="sumgrid">' + sideCard("w", st) + sideCard("b", st) + "</div>" +
+    '<p class="note">Accuracy uses the Lichess formula and the game rating is a rough estimate from it, so neither will match chess.com\u2019s numbers exactly. A * marks a short game, where the estimate is less reliable.</p>';
+}
+
+// The label card under the board for the move you are looking at.
+function showVerdict() {
+  var box = $("verdict"), c = (!vari && ply > 0) ? classify(ply) : null;
+  if (!c) { box.style.display = "none"; return; }
+  var m = moves[ply - 1], who = m.color === "w" ? "White" : "Black", L = LABELS[c.kind];
+  var colour = c.kind === "inaccuracy" ? "inacc" : c.kind;
+  var detail;
+  if (c.kind === "book") detail = "Opening theory" + (c.book ? ": " + esc(c.book) : "") + ".";
+  else if (c.kind === "brilliant") detail = "A sacrifice that works. The engine backs it.";
+  else if (c.kind === "best") detail = "Matches the engine\u2019s idea.";
+  else if (c.kind === "good") detail = "A solid move.";
+  else detail = who + "\u2019s winning chance dropped from " + Math.round(c.pB) + "% to " + Math.round(c.pA) +
+    "%. Better was " + esc(c.better || "another move") + ".";
+  box.innerHTML = '<span class="vt" style="color:var(--c-' + colour + ')">' + L.name + (L.mark ? " " + L.mark : "") +
+    "</span>" + esc(m.san) + ". " + detail +
+    (c.kind === "best" || c.kind === "good" || c.kind === "book" || c.kind === "brilliant" ? "" :
+      '<br><small style="color:var(--muted)">Engine scores from White\u2019s side: ' + (checked[ply] ? "engine\u2019s best move " + fmt(checked[ply].best) + ", played move " + fmt(checked[ply].played) + " (depth " + checked[ply].best.depth + ")"
+        : fmt(evals[ply - 1]) + " before, " + fmt(evals[ply]) + " after (depth " + (evals[ply].depth || "?") + ")") + ".</small>");
+  box.style.display = "block";
+}
+
+// Jump to the previous or next mistake or blunder.
+function jumpBad(dir) {
+  for (var i = ply + dir; i >= 1 && i <= moves.length; i += dir) {
+    var c = classify(i);
+    if (c && (c.kind === "mistake" || c.kind === "blunder")) { go(i); return; }
+  }
+  var box = $("verdict");
+  box.style.display = "block";
+  box.textContent = dir > 0 ? "No more mistakes after this point." : "No earlier mistakes.";
+}
+
+/* ---------- 3d. ENGINE LINES YOU CAN PLAY THROUGH ---------- */
+var lineToks = [], lineFen = "";
+
+// Turn the engine's moves (like "e2e4") into readable moves with numbers.
+function pvTokens(fen, ucis) {
+  var g = new Chess(fen), parts = fen.split(" "), num = +parts[5] || 1, white = parts[1] === "w", out = [];
+  for (var i = 0; i < ucis.length; i++) {
+    var u = ucis[i];
+    var m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u.length > 4 ? u[4] : undefined });
+    if (!m) break;
+    out.push({ san: m.san, uci: u, num: white ? num + "." : (i === 0 ? num + "\u2026" : "") });
+    if (!white) num++;
+    white = !white;
+  }
+  return out;
+}
+
+// The "Engine line" box: tap a move in it to play the line up to that move.
+function showLine() {
+  var box = $("lineText"), tryB = $("bTry");
+  var fen = vari ? vari.g.fen() : fens[ply];
+  var e = vari ? vari.ev : evals[ply];
+  $("bBackGame").style.display = vari ? "block" : "none";
+
+  var c = (!vari && ply > 0) ? classify(ply) : null;
+  var better = (c && c.better && (c.kind === "inaccuracy" || c.kind === "mistake" || c.kind === "blunder")) ? c.better : null;
+  tryB.style.display = better ? "block" : "none";
+  if (better) tryB.textContent = "Try the better move (" + better + ")";
+
+  if (!e) {
+    box.textContent = vari ? "Thinking\u2026" : "Analyse the game to see the engine\u2019s suggested line.";
+    return;
+  }
+  if (!e.pv || !e.pv.length) { box.textContent = "No engine line for this position."; return; }
+  lineFen = fen;
+  lineToks = pvTokens(fen, e.pv.slice(0, 8));
+  box.innerHTML = '<span class="num">Engine line:</span>' + lineToks.map(function (t, i) {
+    return (t.num ? '<span class="num">' + t.num + "</span>" : "") + '<button class="mv" data-i="' + i + '">' + esc(t.san) + "</button>";
+  }).join("");
+}
+
+// Start (or carry on) exploring a line from a position, playing the first k engine moves.
+function enterVari(fen0, ucis, k) {
+  if (!vari) vari = { g: new Chess(fen0), sel: null, targets: [], redo: [], ev: null };
+  var n = 0;
+  while (n < k && n < ucis.length) {
+    var u = ucis[n];
+    if (!vari.g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u.length > 4 ? u[4] : undefined })) break;
+    n++;
+  }
+  vari.redo = ucis.slice(n); vari.sel = null; vari.targets = []; vari.ev = null;
+  render(); analyseVari();
+}
+function exitVari() { vari = null; render(); }
+
+function variBack() {
+  var u = vari.g.undo();
+  if (!u) { exitVari(); return; }
+  vari.redo.unshift(u.from + u.to + (u.promotion || ""));
+  vari.sel = null; vari.targets = []; vari.ev = null;
+  render(); analyseVari();
+}
+function variFwd(k) {
+  for (var c = 0; c < k && vari.redo.length; c++) {
+    var u = vari.redo[0];
+    var m = vari.g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u.length > 4 ? u[4] : undefined });
+    if (!m) { vari.redo = []; break; }
+    vari.redo.shift();
+  }
+  vari.sel = null; vari.targets = []; vari.ev = null;
+  render(); analyseVari();
+}
+
+// Tap a piece, then a square, to try your own moves in the line.
+function onVariTap(e) {
+  if (!vari) return;
+  var sq = e.currentTarget.dataset.sq, g = vari.g;
+  if (vari.sel && vari.targets.indexOf(sq) !== -1) {
+    g.move({ from: vari.sel, to: sq, promotion: "q" });
+    vari.sel = null; vari.targets = []; vari.redo = []; vari.ev = null;   // your own move replaces the engine's line
+    render(); analyseVari();
+    return;
+  }
+  var p = g.get(sq);
+  if (p && p.color === g.turn()) {
+    vari.sel = sq;
+    vari.targets = g.moves({ square: sq, verbose: true }).map(function (m) { return m.to; });
+  } else { vari.sel = null; vari.targets = []; }
+  render();
+}
+
+// Ask the engine about the position you are exploring. Quick taps are combined into one question.
+var varBusy = false, varDirty = false;
+async function analyseVari() {
+  if (!vari) return;
+  if (!engineReady || analysing) { showEval(); return; }
+  if (varBusy) { varDirty = true; return; }
+  varBusy = true;
+  try {
+    do {
+      varDirty = false;
+      var v = vari;
+      if (!v) break;
+      var fen = v.g.fen(), pos = new Chess(fen), depth = +$("depth").value, ev;
+      if (pos.in_checkmate()) ev = { cp: pos.turn() === "w" ? -10000 : 10000, mate: null, best: null, san: null, pv: [] };
+      else if (pos.game_over()) ev = { cp: 0, mate: null, best: null, san: null, pv: [] };
+      else { var res = await search(fen, depth); ev = toWhite(fen, res.score, res.best, depth, res.pv); }
+      if (vari === v && v.g.fen() === fen) { v.ev = ev; showEval(); }
+    } while (varDirty && vari);
+  } finally { varBusy = false; }
+}
+
+/* ---------- 3c. THE EVALUATION GRAPH ---------- */
+var GW = 480, GH = 140, GP = 6;   // graph width, height and side padding
+function gx(i) { return GP + (moves.length ? i / moves.length : 0) * (GW - 2 * GP); }
+function gy(e) { return GH * (1 - winPct(e.cp) / 100); }   // up = better for White
+
+function drawGraph() {
+  var svg = $("graph"), n = moves.length, pts = [], i;
+  for (i = 0; i <= n; i++) { if (!evals[i]) break; pts.push([gx(i), gy(evals[i])]); }
+
+  var s = '<rect width="' + GW + '" height="' + GH + '" fill="var(--bar-dark)"/>';
+  if (pts.length > 1) {                       // the white area under the line
+    var d = "M" + pts[0][0].toFixed(1) + "," + GH;
+    pts.forEach(function (p) { d += " L" + p[0].toFixed(1) + "," + p[1].toFixed(1); });
+    d += " L" + pts[pts.length - 1][0].toFixed(1) + "," + GH + " Z";
+    s += '<path d="' + d + '" fill="var(--bar-light)"/>';
+  }
+  s += '<line x1="0" x2="' + GW + '" y1="' + GH / 2 + '" y2="' + GH / 2 +
+       '" stroke="rgba(128,128,128,.75)" stroke-width="1" stroke-dasharray="4 4"/>';
+
+  for (i = 1; i < pts.length; i++) {          // dots on mistakes and blunders
+    var c = classify(i);
+    if (c && (c.kind === "mistake" || c.kind === "blunder" || c.kind === "brilliant")) {
+      s += '<circle cx="' + pts[i][0].toFixed(1) + '" cy="' + pts[i][1].toFixed(1) + '" r="4.5" fill="var(--c-' +
+           c.kind + ')" stroke="var(--bg)" stroke-width="1.5"/>';
+    }
+  }
+
+  var cx = gx(ply).toFixed(1);                // where you are now
+  s += '<line x1="' + cx + '" x2="' + cx + '" y1="0" y2="' + GH + '" stroke="var(--arrow)" stroke-width="2"/>';
+  if (evals[ply]) s += '<circle cx="' + cx + '" cy="' + gy(evals[ply]).toFixed(1) +
+                       '" r="4" fill="var(--arrow)" stroke="var(--bg)" stroke-width="1.5"/>';
+  if (!evals[0]) s += '<text x="' + GW / 2 + '" y="' + (GH / 2 + 5) +
+                      '" text-anchor="middle" font-size="15" fill="#8fa3a6">Analyse the game to see the graph</text>';
+  svg.innerHTML = s;
+}
+
+// Turn a finger position on the graph into a move number
+function graphPick(e) {
+  if (!moves.length) return;
+  var r = $("graph").getBoundingClientRect();
+  var x = (e.clientX - r.left) / r.width * GW;
+  var i = Math.round((x - GP) / (GW - 2 * GP) * moves.length);
+  go(Math.max(0, Math.min(moves.length, i)));
+}
+
+/* ---------- 4. THE ENGINE (Stockfish, running in a background worker) ---------- */
+var worker = null, engineReady = false, engineFailed = false, waiter = null;
+var ENGINE_URL = "https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js";
+
+function setEngine(text, cls) {
+  var el = $("engine");
+  el.textContent = text;
+  el.className = cls || "";
+}
+function failEngine(text) {
+  if (engineReady || engineFailed) return;
+  engineFailed = true;
+  setEngine(text, "err");
+}
+
+// Engines to try, strongest first. The first one needs its two files to sit next to this page when it is hosted.
+var ENGINES = [
+  { name: "Stockfish 19 (lite)", make: function () { return new Worker("stockfish-19-lite-single.js"); } },
+  { name: "Stockfish 10 (basic)", make: function () {
+      var blob = new Blob(["importScripts('" + ENGINE_URL + "');"], { type: "text/javascript" });
+      return new Worker(URL.createObjectURL(blob));
+  } }
+];
+var engineIdx = 0, engineTimer = null;
+
+// A stronger engine can afford deeper searches.
+function setDepths(strong) {
+  var v = strong ? [10, 14, 18] : [8, 10, 12], o = $("depth").options;
+  for (var i = 0; i < 3; i++) o[i].value = v[i];
+}
+
+function startEngine() {
+  if (engineIdx >= ENGINES.length) { failEngine("The engine could not be loaded."); return; }
+  var spec = ENGINES[engineIdx], w = null, moved = false;
+  setEngine("Loading " + spec.name + "\u2026");
+
+  function next() {                       // give up on this engine and try the next one
+    if (moved || engineReady) return;
+    moved = true;
+    clearTimeout(engineTimer);
+    try { if (w) w.terminate(); } catch (e) {}
+    if (worker === w) worker = null;
+    engineIdx++;
+    startEngine();
+  }
+
+  try { w = spec.make(); } catch (err) { next(); return; }
+  worker = w;
+  w.onerror = function () { next(); };
+  w.onmessage = function (e) {
+    var line = String(e.data);
+    if (line === "uciok") {
+      w.postMessage("setoption name Contempt value 0");
+      w.postMessage("setoption name UCI_AnalyseMode value true");
+      w.postMessage("isready");
+    } else if (line === "readyok" && !engineReady) {
+      engineReady = true;
+      clearTimeout(engineTimer);
+      setDepths(engineIdx === 0);
+      setEngine("Engine ready: " + spec.name + ", running on your phone.", "ok");
+      $("bAnalyse").disabled = false;
+    } else if (waiter) waiter(line);
+  };
+  w.postMessage("uci");
+  engineTimer = setTimeout(next, 20000);
+}
+
+// Ask the engine about one position. Gives back its score and best move.
+function search(fen, depth, only) {
+  return new Promise(function (resolve) {
+    var score = null, pv = [];
+    waiter = function (line) {
+      if (line.indexOf("info") === 0) {
+        if (/lowerbound|upperbound/.test(line)) return;   // skip unfinished scores
+        var m = line.match(/score (cp|mate) (-?\d+)/);
+        if (m) {
+          score = { type: m[1], v: +m[2] };
+          var pm = line.match(/ pv (.+)$/);
+          pv = pm ? pm[1].trim().split(/\s+/) : [];
+        }
+      } else if (line.indexOf("bestmove") === 0) {
+        waiter = null;
+        resolve({ score: score, best: line.split(" ")[1], pv: pv });
+      }
+    };
+    worker.postMessage("position fen " + fen);
+    worker.postMessage("go depth " + depth + (only ? " searchmoves " + only : ""));
+  });
+}
+
+// Engine scores are from the side-to-move's point of view. We flip them so + always means White is better.
+function toWhite(fen, s, best, depth, pv) {
+  var white = fen.split(" ")[1] === "w", sign = white ? 1 : -1;
+  var e = { cp: 0, mate: null, best: null, san: null, depth: depth, pv: pv || [] };
+  if (s) {
+    if (s.type === "mate") { e.mate = sign * s.v; e.cp = (e.mate > 0 ? 1 : -1) * 10000; }
+    else e.cp = sign * s.v;
+  }
+  if (best && best !== "(none)") {
+    e.best = best;
+    var t = new Chess(fen);
+    var mv = t.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best.length > 4 ? best[4] : undefined });
+    e.san = mv ? mv.san : best;
+  }
+  return e;
+}
+
+async function analyseAll() {
+  if (!engineReady || analysing || varBusy) return;
+  analysing = true;
+  var myRun = runId, depth = +$("depth").value, total = fens.length;
+  evals = [];
+  checked = {};
+  swingCache = {};
+  refreshLabels();
+  $("bAnalyse").disabled = true;
+  $("prog").style.display = "block";
+
+  for (var i = 0; i < total; i++) {
+    if (myRun !== runId) break;                       // a new game was loaded
+    var fen = fens[i], pos = new Chess(fen);
+    if (pos.in_checkmate()) {
+      evals[i] = { cp: pos.turn() === "w" ? -10000 : 10000, mate: null, best: null, san: null };
+    } else if (pos.game_over()) {
+      evals[i] = { cp: 0, mate: null, best: null, san: null };
+    } else {
+      var res = await search(fen, depth);
+      if (myRun !== runId) break;
+      evals[i] = toWhite(fen, res.score, res.best, depth, res.pv);
+    }
+    $("progfill").style.width = Math.round(((i + 1) / total) * 100) + "%";
+    setEngine("Analysing position " + (i + 1) + " of " + total + "\u2026");
+    refreshLabels();
+    if (i === ply) showEval();
+    await new Promise(function (r) { setTimeout(r, 0); });   // let the screen update
+  }
+
+  // Check every move the engine would not have played, scoring your move with the same search as the engine's.
+  if (myRun === runId) {
+    var todo = [];
+    for (var j = 1; j <= moves.length; j++) {
+      var mj = moves[j - 1], uj = mj.from + mj.to + (mj.promotion || "");
+      if (evals[j - 1] && evals[j - 1].best && uj !== evals[j - 1].best) todo.push(j);
+    }
+    for (var t2 = 0; t2 < todo.length && myRun === runId; t2++) {
+      var ji = todo[t2], pj = fens[ji - 1], mm = moves[ji - 1];
+      setEngine("Checking move " + (t2 + 1) + " of " + todo.length + "\u2026");
+      var rr = await search(pj, depth, mm.from + mm.to + (mm.promotion || ""));
+      if (myRun !== runId) break;
+      checked[ji] = { best: evals[ji - 1], played: toWhite(pj, rr.score, rr.best, depth, rr.pv) };
+      $("progfill").style.width = Math.round(((t2 + 1) / todo.length) * 100) + "%";
+      refreshLabels();
+      await new Promise(function (r) { setTimeout(r, 0); });
+    }
+  }
+
+  // Second look: re-check every flagged move with a deeper search, so shallow-search noise doesn't cause false labels.
+  if (myRun === runId) {
+    var deep = Math.min(depth + (engineIdx === 0 ? 3 : 2), 22), seen = {}, flagged = [];
+    for (var k = 1; k <= moves.length; k++) {
+      var cl = classify(k);
+      if (cl && (cl.kind === "inaccuracy" || cl.kind === "mistake" || cl.kind === "blunder")) flagged.push(k);
+    }
+    for (var f = 0; f < flagged.length && myRun === runId; f++) {
+      setEngine("Double-checking flagged move " + (f + 1) + " of " + flagged.length + "\u2026");
+      var mi = flagged[f], pf = fens[mi - 1], mv = moves[mi - 1];
+      var uci = mv.from + mv.to + (mv.promotion || "");
+      var rb = await search(pf, deep);                                // the engine's favourite move
+      if (myRun !== runId) break;
+      var rp = rb.best === uci ? rb : await search(pf, deep, uci);    // your move, searched the same way
+      if (myRun !== runId) break;
+      checked[mi] = { best: toWhite(pf, rb.score, rb.best, deep, rb.pv), played: toWhite(pf, rp.score, rp.best, deep, rp.pv) };
+      refreshLabels();
+      showEval();
+      await new Promise(function (r) { setTimeout(r, 0); });
+    }
+  }
+
+  analysing = false;
+  $("bAnalyse").disabled = false;
+  $("prog").style.display = "none";
+  $("progfill").style.width = "0";
+  if (myRun === runId) setEngine("Analysis finished. Step through the game to see each score.", "ok");
+  else setEngine("Engine ready. Tap Analyse game to run it again.", "ok");
+  showEval();
+  if (vari) analyseVari();
+}
+
+/* ---------- 5. BUTTONS AND KEYS ---------- */
+function go(n) { vari = null; ply = Math.max(0, Math.min(moves.length, n)); render(); }
+$("bStart").onclick = function () { if (vari) exitVari(); else go(0); };
+$("bBack").onclick  = function () { if (vari) variBack(); else go(ply - 1); };
+$("bNext").onclick  = function () { if (vari) variFwd(1); else go(ply + 1); };
+$("bEnd").onclick   = function () { if (vari) variFwd(99); else go(moves.length); };
+$("bFlip").onclick  = function () { flipped = !flipped; render(); };
+$("bLoad").onclick  = function () { setGame($("pgn").value); };
+$("bSample").onclick = function () { $("pgn").value = ""; setGame(SAMPLE); };
+$("bAnalyse").onclick = analyseAll;
+$("bBackGame").onclick = exitVari;
+$("bTry").onclick = function () {
+  var ck = checked[ply];
+  var pv = (ck && ck.best.pv && ck.best.pv.length) ? ck.best.pv : ((evals[ply - 1] && evals[ply - 1].pv) || []);
+  if (pv.length) enterVari(fens[ply - 1], pv, 1);
+};
+$("lineText").addEventListener("click", function (e) {
+  var i = e.target.dataset && e.target.dataset.i;
+  if (i === undefined) return;
+  enterVari(lineFen, lineToks.map(function (t) { return t.uci; }), +i + 1);
+});
+var dragging = false;
+$("graph").addEventListener("pointerdown", function (e) {
+  dragging = true; this.setPointerCapture(e.pointerId); graphPick(e);
+});
+$("graph").addEventListener("pointermove", function (e) { if (dragging) graphPick(e); });
+$("graph").addEventListener("pointerup", function () { dragging = false; });
+$("graph").addEventListener("pointercancel", function () { dragging = false; });
+$("strict").onchange = function () { refreshLabels(); showVerdict(); };
+$("bPrevM").onclick = function () { jumpBad(-1); };
+$("bNextM").onclick = function () { jumpBad(1); };
+document.addEventListener("keydown", function (e) {
+  if (e.target.tagName === "TEXTAREA") return;
+  if (e.key === "ArrowRight") $("bNext").click();
+  if (e.key === "ArrowLeft") $("bBack").click();
+});
+
+setGame(SAMPLE);
+startEngine();
+</script>
+</body>
+</html>
