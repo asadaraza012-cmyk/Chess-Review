@@ -64,7 +64,7 @@ h3 { font-size: .9rem; margin: 0 0 6px; }
 #bar { width: 18px; flex: none; border-radius: 5px; background: var(--bar-dark); position: relative; overflow: hidden; }
 #fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: var(--bar-light); transition: height .25s; }
 .bw { position: relative; flex: 1; min-width: 0; aspect-ratio: 1; container-type: inline-size; }
-#board {
+#board, #pzBoard {
   width: 100%; height: 100%; display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr));
   border-radius: 6px; overflow: hidden;
@@ -134,7 +134,8 @@ button.ghost { background: transparent; color: var(--text); border: 2px solid va
 .mv[data-k="book"] { color: var(--c-book); }
 
 /* Graph */
-#graph { display: block; width: 100%; height: auto; border-radius: 8px; touch-action: pan-y; cursor: pointer; }
+#graph, #clockGraph { display: block; width: 100%; height: auto; border-radius: 8px; touch-action: pan-y; cursor: pointer; }
+#progChart { display: block; width: 100%; height: auto; border-radius: 8px; }
 
 /* Summary */
 .sumgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -194,6 +195,20 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 #coachOut h3 { margin: 14px 0 4px; }
 #coachOut ul, #coachOut ol { margin: 4px 0 8px 18px; padding: 0; line-height: 1.5; font-size: .92rem; }
 #coachOut p { font-size: .92rem; line-height: 1.5; margin: 6px 0; }
+.coachpanel { margin-top: 36px; padding-top: 18px; border-top: 2px solid var(--line); }
+.cphead { font-size: 1.2rem; margin: 0 0 6px; }
+.coachgrid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
+@media (min-width: 900px) { .coachgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; } }
+#cprog { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; display: none; margin: 8px 0; }
+#cprogfill { height: 100%; width: 0; background: var(--arrow); transition: width .3s; }
+body.busy .layout { pointer-events: none; opacity: .55; }
+.pzbw { max-width: 420px; margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; margin: 4px 0 8px; }
+th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+#progInfo button { margin-top: 6px; }
+.cpright h3 { margin: 22px 0 6px; }
+.cpright h3:first-child { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -248,17 +263,14 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
       <svg id="graph" viewBox="0 0 480 140" role="img" aria-label="Evaluation graph. Tap or drag to jump to a move."></svg>
       <p class="note" style="margin-top:6px">White’s winning chance through the game. Tap or drag to jump to a moment. Orange and red dots mark mistakes and blunders, and teal dots mark brilliant moves.</p>
 
+      <div id="clockBox" style="display:none">
+        <h2>Clock</h2>
+        <svg id="clockGraph" viewBox="0 0 480 120" role="img" aria-label="Time left on each clock. Tap or drag to jump to a move."></svg>
+        <p id="clockInfo" class="note" style="margin-top:6px"></p>
+      </div>
+
       <div id="summary"></div>
       <div id="listBox"></div>
-
-      <h2>Your coach</h2>
-      <div class="row">
-        <select id="coachSide" aria-label="Which side you played" style="width:46%"><option value="w">I played White</option><option value="b">I played Black</option></select>
-        <button id="bBatch" class="ghost">Review my last 5 games</button>
-      </div>
-      <p id="coachMsg" class="msg"></p>
-      <div id="coachOut"></div>
-      <div class="row" style="margin-top:8px"><button id="bCoachClear" class="ghost small">Clear coach history</button></div>
 
       <h2>Moves</h2>
       <div id="moves"></div>
@@ -306,6 +318,45 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
       <p class="note">Built with <a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD licence) and <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, a web build of <a href="https://stockfishchess.org">Stockfish</a> (GPL v3 licence; source available at those links). Not affiliated with chess.com or Lichess.</p>
     </section>
   </div>
+
+  <section class="coachpanel" id="coachPanel">
+    <h2 class="cphead">Coach: your last 30 games</h2>
+    <p class="note" style="margin-top:0">Enter your username and I will analyse your last 30 games to find your strengths and weaknesses, your opening results, your progress over time, and puzzles made from your own mistakes. Everything stays on this device. Leave this page open while it runs.</p>
+    <div class="row">
+      <select id="cSrc" aria-label="Site" style="width:34%"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>
+      <input type="text" id="cUser" placeholder="Your username" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Your username">
+    </div>
+    <div class="row">
+      <select id="cDepth" aria-label="How carefully to analyse" style="width:46%"><option value="10" selected>Fast (about 10 to 20 minutes)</option><option value="13">Careful (slower)</option></select>
+      <button id="bCoachRun">Analyse my last 30 games</button>
+    </div>
+    <div id="cprog"><div id="cprogfill"></div></div>
+    <p id="coachMsg" class="msg"></p>
+    <div class="coachgrid">
+      <div class="cpleft"><div id="coachOut"></div></div>
+      <div class="cpright">
+        <h3>Progress over time</h3>
+        <svg id="progChart" viewBox="0 0 480 160" role="img" aria-label="Accuracy for each analysed game" style="display:none"></svg>
+        <div id="progInfo" class="note"></div>
+        <h3>Your openings</h3>
+        <div id="repOut"></div>
+        <h3>Practise your mistakes</h3>
+        <p id="pzEmpty" class="note">After your games are analysed, positions where you went wrong become puzzles here.</p>
+        <div id="pzMain" style="display:none">
+          <p id="pzTitle" style="margin:0 0 6px"></p>
+          <div class="bw pzbw"><div id="pzBoard"></div></div>
+          <p id="pzMsg" class="msg" style="min-height:3em"></p>
+          <div class="row">
+            <button id="pzHint" class="ghost">Hint</button>
+            <button id="pzShow" class="ghost">Show answer</button>
+            <button id="pzNext">Next puzzle</button>
+          </div>
+          <p id="pzCount" class="note"></p>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="bCoachClear" class="ghost small">Clear coach data</button></div>
+  </section>
 </main>
 
 <script src="chess.min.js"></script>
@@ -368,42 +419,51 @@ function loadPGN(text) {
   return { moves: list, fens: snaps, header: header, clocks: (clk.length === list.length ? clk : null) };
 }
 
-function setGame(text, auto) {
+function setGame(text, auto, quiet) {
   var res = loadPGN(text), msg = $("msg");
-  if (!res) { msg.className = "msg err"; msg.textContent = lastError || "Couldn\u2019t read that game."; return false; }
+  if (!res) {
+    if (!quiet) { msg.className = "msg err"; msg.textContent = lastError || "Couldn\u2019t read that game."; }
+    return false;
+  }
   stopAnalysis(true);
   moves = res.moves; fens = res.fens; evals = []; checked = {}; swingCache = {}; clocks = res.clocks; clearPick();
   labelsReady = false; vari = null; ply = 0; listSel = null; lastStats = null;
   names = { w: res.header.White || "White", b: res.header.Black || "Black" };
   elos = { w: res.header.WhiteElo || "", b: res.header.BlackElo || "" };
   resultText = res.header.Result || "*";
-  $("players").textContent = names.w + " vs " + names.b + (res.header.Result ? " \u00b7 " + res.header.Result : "");
-  msg.className = "msg"; msg.textContent = "Loaded " + moves.length + " moves." + lastNote;
   currentPGN = minimalPGN();
   gameId = hashStr(currentPGN);
-  var uname = ($("impUser").value || "").trim().toLowerCase();
-  if (uname) { if (names.w.toLowerCase() === uname) $("coachSide").value = "w"; else if (names.b.toLowerCase() === uname) $("coachSide").value = "b"; }
+  if (quiet) return true;
+  $("players").textContent = names.w + " vs " + names.b + (res.header.Result ? " \u00b7 " + res.header.Result : "");
+  msg.className = "msg"; msg.textContent = "Loaded " + moves.length + " moves." + lastNote;
   $("shareMsg").textContent = "";
   buildMoveList(); refreshLabels(); render();
   if (auto) requestAnalysis();
   return true;
 }
 
-function minimalPGN() {
+function minimalFrom(nw, nb, ew, eb, result, fen0, mvs) {
   var q = function (s) { return String(s).replace(/"/g, "'"); };
-  var h = '[White "' + q(names.w) + '"]\n[Black "' + q(names.b) + '"]\n';
-  if (elos.w) h += '[WhiteElo "' + q(elos.w) + '"]\n';
-  if (elos.b) h += '[BlackElo "' + q(elos.b) + '"]\n';
-  h += '[Result "' + q(resultText) + '"]\n';
-  if (fens[0] !== START_FEN) h += '[SetUp "1"]\n[FEN "' + fens[0] + '"]\n';
+  var h = '[White "' + q(nw) + '"]\n[Black "' + q(nb) + '"]\n';
+  if (ew) h += '[WhiteElo "' + q(ew) + '"]\n';
+  if (eb) h += '[BlackElo "' + q(eb) + '"]\n';
+  h += '[Result "' + q(result) + '"]\n';
+  if (fen0 !== START_FEN) h += '[SetUp "1"]\n[FEN "' + fen0 + '"]\n';
   var out = [], n = 1;
-  if (moves[0].color === "b") out.push("1...");
-  moves.forEach(function (m) {
+  if (mvs[0].color === "b") out.push("1...");
+  mvs.forEach(function (m) {
     if (m.color === "w") out.push(n + ".");
     out.push(m.san);
     if (m.color === "b") n++;
   });
-  return h + "\n" + out.join(" ") + " " + resultText;
+  return h + "\n" + out.join(" ") + " " + result;
+}
+function minimalPGN() { return minimalFrom(names.w, names.b, elos.w, elos.b, resultText, fens[0], moves); }
+function pgnInfo(text) {
+  var r = loadPGN(text);
+  if (!r) return null;
+  var h = r.header;
+  return { n: r.moves.length, id: hashStr(minimalFrom(h.White || "White", h.Black || "Black", h.WhiteElo || "", h.BlackElo || "", h.Result || "*", r.fens[0], r.moves)) };
 }
 
 function buildMoveList() {
@@ -690,15 +750,16 @@ function cancelEngine() {
 function uciOf(m) { return m.from + m.to + (m.promotion || ""); }
 
 function progress(label, done, total) {
+  if (QUIET) { cprog(label, done, total); return; }
   $("prog").style.display = "block";
   $("progfill").style.width = Math.round((done / Math.max(1, total)) * 100) + "%";
   setEngine(label + ": " + done + " of " + total + "\u2026");
 }
 function hideProgress() { $("prog").style.display = "none"; $("progfill").style.width = "0"; }
 
-var drawTimer = null;
+var drawTimer = null, QUIET = false;
 function scheduleDraw() {
-  if (drawTimer) return;
+  if (QUIET || drawTimer) return;
   drawTimer = setTimeout(function () { drawTimer = null; showEval(); }, 150);
 }
 
@@ -708,6 +769,7 @@ function requestAnalysis() {
 
 function stopAnalysis(silent) {
   if (!silent && batchRunning) batchCancel = true;
+  QUIET = false;
   runId++;
   cancelEngine();
   var was = analysing;
@@ -718,12 +780,14 @@ function stopAnalysis(silent) {
   else if (POOL.workers.length) setEngine("Engine ready: " + engineLabel() + ", running on your device.", "ok");
 }
 
-async function analyseGame() {
+async function analyseGame(opts) {
+  opts = opts || {};
   if (!POOL.workers.length || analysing || !moves.length) return false;
+  QUIET = !!opts.quiet;
   analysing = true; labelsReady = false; evals = []; checked = {}; swingCache = {};
-  var my = ++runId, depth = +$("depth").value, total = fens.length;
-  $("bAnalyse").textContent = "Stop";
-  refreshLabels(); render();
+  var my = ++runId, depth = opts.depth || +$("depth").value, total = fens.length;
+  function abort() { QUIET = false; return false; }
+  if (!QUIET) { $("bAnalyse").textContent = "Stop"; refreshLabels(); render(); }
 
   // 1. Score every position
   var doneA = 0;
@@ -736,7 +800,7 @@ async function analyseGame() {
       doneA++; progress("Analysing positions", doneA, total); scheduleDraw();
     });
   }));
-  if (my !== runId) return false;
+  if (my !== runId) return abort();
 
   // 2. For every move the engine would not have played, score that move with the same kind of search
   var todo = [], i;
@@ -752,14 +816,14 @@ async function analyseGame() {
       doneB++; progress("Checking each move", doneB, todo.length);
     });
   }));
-  if (my !== runId) return false;
+  if (my !== runId) return abort();
 
   // 3. Look again, deeper, at anything that looks like an error
   labelsReady = true;
   var flagged = [];
   for (i = 1; i <= moves.length; i++) {
     var c = classify(i);
-    if (c && (c.kind === "inaccuracy" || c.kind === "mistake" || c.kind === "blunder")) flagged.push(i);
+    if (c && (c.kind === "mistake" || c.kind === "blunder" || (!opts.lite && c.kind === "inaccuracy"))) flagged.push(i);
   }
   var deep = Math.min(depth + 3, POOL.kind === "sf19" ? 19 : 13);
   if (flagged.length && deep > depth) {
@@ -772,16 +836,18 @@ async function analyseGame() {
         doneC++; progress("Double-checking possible errors", doneC, flagged.length);
       });
     }));
-    if (my !== runId) return false;
+    if (my !== runId) return abort();
   }
 
-  analysing = false;
+  var wasQuiet = QUIET;
+  analysing = false; QUIET = false;
   hideProgress();
-  $("bAnalyse").textContent = "Analyse game";
-  setEngine("Analysis finished with " + engineLabel() + ".", "ok");
-  refreshLabels(); render();
-  recordFacts();
-  if (vari) analyseVari();
+  if (!wasQuiet) {
+    $("bAnalyse").textContent = "Analyse game";
+    setEngine("Analysis finished with " + engineLabel() + ".", "ok");
+    refreshLabels(); render();
+    if (vari) analyseVari();
+  }
   return true;
 }
 
@@ -797,80 +863,159 @@ var KCOLOR = { brilliant: "brilliant", best: "best", excellent: "excellent", goo
                inaccuracy: "inacc", mistake: "mistake", blunder: "blunder" };
 
 var OPENINGS = [
-  ["King\u2019s Pawn Opening", "e4"], ["Queen\u2019s Pawn Opening", "d4"], ["English Opening", "c4"],
-  ["R\u00e9ti Opening", "Nf3"], ["Bird\u2019s Opening", "f4"], ["Larsen\u2019s Opening", "b3"],
-  ["Open Game", "e4 | e5"], ["King\u2019s Knight Opening", "e4 e5 | Nf3"],
-  ["Italian Game", "e4 e5 Nf3 Nc6 | Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O"],
-  ["Evans Gambit", "e4 e5 Nf3 Nc6 Bc4 Bc5 | b4 Bxb4 c3 Ba5 d4 exd4 O-O"],
-  ["Two Knights Defense", "e4 e5 Nf3 Nc6 Bc4 | Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4"],
-  ["Two Knights Defense", "e4 e5 Nf3 Nc6 Bc4 Nf6 | d3 Bc5 c3 d6 O-O O-O"],
-  ["Ruy Lopez", "e4 e5 Nf3 Nc6 | Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3"],
-  ["Ruy Lopez: Berlin Defense", "e4 e5 Nf3 Nc6 Bb5 | Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8"],
-  ["Ruy Lopez: Exchange Variation", "e4 e5 Nf3 Nc6 Bb5 a6 | Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1"],
-  ["Ruy Lopez: Open Variation", "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O | Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Bc5 Nbd2 O-O Bc2"],
-  ["Scotch Game", "e4 e5 Nf3 Nc6 | d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6"],
-  ["Scotch Game: Classical", "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 | Bc5 Be3 Qf6 c3 Nge7 Bc4 Ne5 Be2 Qg6"],
-  ["Petrov\u2019s Defense", "e4 e5 Nf3 | Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4 Be2 O-O Nc3 Bf5"],
-  ["Philidor Defense", "e4 e5 Nf3 | d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O"],
-  ["Four Knights Game", "e4 e5 Nf3 Nc6 | Nc3 Nf6 Bb5 Bb4 O-O O-O d3 d6 Bg5 Bxc3 bxc3 Qe7"],
-  ["Four Knights: Scotch Variation", "e4 e5 Nf3 Nc6 Nc3 Nf6 | d4 exd4 Nxd4 Bb4 Nxc6 bxc6 Bd3 d5 exd5 cxd5 O-O O-O"],
-  ["Ponziani Opening", "e4 e5 Nf3 Nc6 | c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5 Ng6"],
-  ["Vienna Game", "e4 e5 | Nc3 Nf6 Bc4 Nxe4 Qh5 Nd6 Bb3 Be7"],
-  ["King\u2019s Gambit", "e4 e5 | f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6 d4 Nh5"],
-  ["King\u2019s Gambit Declined", "e4 e5 f4 | Bc5 Nf3 d6 c3 Nf6 d4 exd4"],
-  ["Bishop\u2019s Opening", "e4 e5 | Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6 Nc3 O-O"],
-  ["Center Game", "e4 e5 | d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O O-O-O Re8"],
-  ["Sicilian Defense", "e4 | c5"],
-  ["Sicilian: Open", "e4 c5 | Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3"],
-  ["Sicilian: Najdorf", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7"],
-  ["Sicilian: Dragon", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O Rc8 Bb3 Ne5"],
-  ["Sicilian: Scheveningen", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | e6 Be2 Be7 O-O O-O f4 Nc6 Be3 a6"],
-  ["Sicilian: Sveshnikov", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 | e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7 Bxf6 Bxf6 c3 O-O"],
-  ["Sicilian: Classical", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 | Nf6 Nc3 d6 Bg5 e6 Qd2 a6 O-O-O Bd7 f4 Be7"],
-  ["Sicilian: Taimanov", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 | Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O Bb4"],
-  ["Sicilian: Kan", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 | a6 Bd3 Nf6 O-O Qc7 Qe2 d6 c4 g6"],
-  ["Sicilian: Alapin", "e4 c5 | c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6"],
-  ["Sicilian: Closed", "e4 c5 | Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3 e6 Qd2 Nge7"],
-  ["Sicilian: Smith-Morra Gambit", "e4 c5 | d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7"],
-  ["Sicilian: Rossolimo", "e4 c5 Nf3 Nc6 | Bb5 g6 O-O Bg7 Re1 e5"],
-  ["French Defense", "e4 | e6 d4 d5"],
-  ["French: Advance", "e4 e6 d4 d5 | e5 c5 c3 Nc6 Nf3 Qb6 a3 Nh6 b4 cxd4 cxd4 Nf5"],
-  ["French: Exchange", "e4 e6 d4 d5 | exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4"],
-  ["French: Tarrasch", "e4 e6 d4 d5 | Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6"],
-  ["French: Winawer", "e4 e6 d4 d5 Nc3 | Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 Qc7"],
-  ["French: Classical", "e4 e6 d4 d5 Nc3 | Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5"],
-  ["Caro-Kann Defense", "e4 | c6 d4 d5"],
-  ["Caro-Kann: Advance", "e4 c6 d4 d5 | e5 Bf5 Nf3 e6 Be2 c5 Be3"],
-  ["Caro-Kann: Exchange", "e4 c6 d4 d5 | exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4 Bg4 Qb3 Qd7 Nd2 e6"],
-  ["Caro-Kann: Classical", "e4 c6 d4 d5 | Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6"],
-  ["Caro-Kann: Panov Attack", "e4 c6 d4 d5 exd5 cxd5 | c4 Nf6 Nc3 e6 Nf3 Be7 cxd5 Nxd5 Bd3 Nc6 O-O O-O"],
-  ["Pirc Defense", "e4 | d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O Bd3 Na6"],
-  ["Modern Defense", "e4 | g6 d4 Bg7 Nc3 d6"],
-  ["Scandinavian Defense", "e4 | d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5"],
-  ["Alekhine Defense", "e4 | Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 h3 Bh5 c4 Nb6"],
-  ["Queen\u2019s Gambit", "d4 d5 | c4"],
-  ["Queen\u2019s Gambit Declined", "d4 d5 c4 | e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6"],
-  ["Queen\u2019s Gambit Declined: Exchange", "d4 d5 c4 e6 Nc3 Nf6 | cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nf3 Nf8"],
-  ["Queen\u2019s Gambit Accepted", "d4 d5 c4 | dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6"],
-  ["Slav Defense", "d4 d5 c4 | c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O O-O Qe2 Nbd7"],
-  ["Semi-Slav Defense", "d4 d5 c4 c6 Nf3 Nf6 Nc3 | e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 a6 e4 c5"],
-  ["London System", "d4 d5 | Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Nbd2 c5 c3 Nc6 Bd3"],
-  ["London System", "d4 Nf6 | Bf4 d5 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O"],
-  ["Colle System", "d4 d5 | Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6 Nbd2 Bd6 O-O O-O dxc5 Bxc5 e4"],
-  ["Indian Defense", "d4 | Nf6"],
-  ["Queen\u2019s Indian Defense", "d4 Nf6 c4 e6 Nf3 | b6 g3 Ba6 b3 Bb4+ Bd2 Be7 Bg2 c6 Bc3 d5 Ne5 Nfd7"],
-  ["Nimzo-Indian Defense", "d4 Nf6 c4 e6 Nc3 | Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7"],
-  ["Nimzo-Indian: Classical", "d4 Nf6 c4 e6 Nc3 Bb4 | Qc2 O-O a3 Bxc3+ Qxc3 b6 Bg5 Bb7 e3 d6 f3 Nbd7"],
-  ["King\u2019s Indian Defense", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 | Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Nd3 f5 Bd2 Nf6"],
-  ["Gr\u00fcnfeld Defense", "d4 Nf6 c4 g6 Nc3 | d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5"],
-  ["Benoni Defense", "d4 Nf6 c4 c5 | d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8"],
-  ["Catalan Opening", "d4 Nf6 c4 e6 | g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7"],
-  ["Dutch Defense", "d4 | f5 g3 Nf6 Bg2 e6 Nf3 Be7 O-O O-O c4 d6 Nc3 Qe8"],
-  ["Dutch: Stonewall", "d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O | d5"],
-  ["English: Symmetrical", "c4 c5 | Nf3 Nf6 Nc3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O e5"],
-  ["English: Reversed Sicilian", "c4 e5 | Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7 d3 O-O"],
-  ["King\u2019s Indian Attack", "Nf3 d5 | g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5"],
-  ["Bird\u2019s Opening", "f4 | d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O d3 c5"]
+  ["King\u2019s Pawn Opening","e4"],
+  ["Queen\u2019s Pawn Opening","d4"],
+  ["English Opening","c4"],
+  ["R\u00e9ti Opening","Nf3"],
+  ["Bird\u2019s Opening","f4"],
+  ["Larsen\u2019s Opening","b3"],
+  ["Open Game","e4 | e5"],
+  ["King\u2019s Knight Opening","e4 e5 | Nf3"],
+  ["Italian Game","e4 e5 Nf3 Nc6 | Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O"],
+  ["Evans Gambit","e4 e5 Nf3 Nc6 Bc4 Bc5 | b4 Bxb4 c3 Ba5 d4 exd4 O-O"],
+  ["Two Knights Defense","e4 e5 Nf3 Nc6 Bc4 | Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4"],
+  ["Two Knights Defense","e4 e5 Nf3 Nc6 Bc4 Nf6 | d3 Bc5 c3 d6 O-O O-O"],
+  ["Ruy Lopez","e4 e5 Nf3 Nc6 | Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3"],
+  ["Ruy Lopez: Berlin Defense","e4 e5 Nf3 Nc6 Bb5 | Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8"],
+  ["Ruy Lopez: Exchange Variation","e4 e5 Nf3 Nc6 Bb5 a6 | Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1"],
+  ["Ruy Lopez: Open Variation","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O | Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Bc5 Nbd2 O-O Bc2"],
+  ["Scotch Game","e4 e5 Nf3 Nc6 | d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6"],
+  ["Scotch Game: Classical","e4 e5 Nf3 Nc6 d4 exd4 Nxd4 | Bc5 Be3 Qf6 c3 Nge7 Bc4 Ne5 Be2 Qg6"],
+  ["Petrov\u2019s Defense","e4 e5 Nf3 | Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4 Be2 O-O Nc3 Bf5"],
+  ["Philidor Defense","e4 e5 Nf3 | d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O"],
+  ["Four Knights Game","e4 e5 Nf3 Nc6 | Nc3 Nf6 Bb5 Bb4 O-O O-O d3 d6 Bg5 Bxc3 bxc3 Qe7"],
+  ["Four Knights: Scotch Variation","e4 e5 Nf3 Nc6 Nc3 Nf6 | d4 exd4 Nxd4 Bb4 Nxc6 bxc6 Bd3 d5 exd5 cxd5 O-O O-O"],
+  ["Ponziani Opening","e4 e5 Nf3 Nc6 | c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5 Ng6"],
+  ["Vienna Game","e4 e5 | Nc3 Nf6 Bc4 Nxe4 Qh5 Nd6 Bb3 Be7"],
+  ["King\u2019s Gambit","e4 e5 | f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6 d4 Nh5"],
+  ["King\u2019s Gambit Declined","e4 e5 f4 | Bc5 Nf3 d6 c3 Nf6 d4 exd4"],
+  ["Bishop\u2019s Opening","e4 e5 | Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6 Nc3 O-O"],
+  ["Center Game","e4 e5 | d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O O-O-O Re8"],
+  ["Sicilian Defense","e4 | c5"],
+  ["Sicilian: Open","e4 c5 | Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3"],
+  ["Sicilian: Najdorf","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7"],
+  ["Sicilian: Dragon","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O Rc8 Bb3 Ne5"],
+  ["Sicilian: Scheveningen","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 | e6 Be2 Be7 O-O O-O f4 Nc6 Be3 a6"],
+  ["Sicilian: Sveshnikov","e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 | e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7 Bxf6 Bxf6 c3 O-O"],
+  ["Sicilian: Classical","e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 | Nf6 Nc3 d6 Bg5 e6 Qd2 a6 O-O-O Bd7 f4 Be7"],
+  ["Sicilian: Taimanov","e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 | Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O Bb4"],
+  ["Sicilian: Kan","e4 c5 Nf3 e6 d4 cxd4 Nxd4 | a6 Bd3 Nf6 O-O Qc7 Qe2 d6 c4 g6"],
+  ["Sicilian: Alapin","e4 c5 | c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6"],
+  ["Sicilian: Closed","e4 c5 | Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3 e6 Qd2 Nge7"],
+  ["Sicilian: Smith-Morra Gambit","e4 c5 | d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7"],
+  ["Sicilian: Rossolimo","e4 c5 Nf3 Nc6 | Bb5 g6 O-O Bg7 Re1 e5"],
+  ["French Defense","e4 | e6 d4 d5"],
+  ["French: Advance","e4 e6 d4 d5 | e5 c5 c3 Nc6 Nf3 Qb6 a3 Nh6 b4 cxd4 cxd4 Nf5"],
+  ["French: Exchange","e4 e6 d4 d5 | exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4"],
+  ["French: Tarrasch","e4 e6 d4 d5 | Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6"],
+  ["French: Winawer","e4 e6 d4 d5 Nc3 | Bb4 e5 c5 a3 Bxc3+ bxc3 Ne7 Qg4 Qc7"],
+  ["French: Classical","e4 e6 d4 d5 Nc3 | Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5"],
+  ["Caro-Kann Defense","e4 | c6 d4 d5"],
+  ["Caro-Kann: Advance","e4 c6 d4 d5 | e5 Bf5 Nf3 e6 Be2 c5 Be3"],
+  ["Caro-Kann: Exchange","e4 c6 d4 d5 | exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4 Bg4 Qb3 Qd7 Nd2 e6"],
+  ["Caro-Kann: Classical","e4 c6 d4 d5 | Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6"],
+  ["Caro-Kann: Panov Attack","e4 c6 d4 d5 exd5 cxd5 | c4 Nf6 Nc3 e6 Nf3 Be7 cxd5 Nxd5 Bd3 Nc6 O-O O-O"],
+  ["Pirc Defense","e4 | d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 O-O Bd3 Na6"],
+  ["Modern Defense","e4 | g6 d4 Bg7 Nc3 d6"],
+  ["Scandinavian Defense","e4 | d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5"],
+  ["Alekhine Defense","e4 | Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 h3 Bh5 c4 Nb6"],
+  ["Queen\u2019s Gambit","d4 d5 | c4"],
+  ["Queen\u2019s Gambit Declined","d4 d5 c4 | e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6"],
+  ["Queen\u2019s Gambit Declined: Exchange","d4 d5 c4 e6 Nc3 Nf6 | cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nf3 Nf8"],
+  ["Queen\u2019s Gambit Accepted","d4 d5 c4 | dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6"],
+  ["Slav Defense","d4 d5 c4 | c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O O-O Qe2 Nbd7"],
+  ["Semi-Slav Defense","d4 d5 c4 c6 Nf3 Nf6 Nc3 | e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 a6 e4 c5"],
+  ["London System","d4 d5 | Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Nbd2 c5 c3 Nc6 Bd3"],
+  ["London System","d4 Nf6 | Bf4 d5 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O"],
+  ["Colle System","d4 d5 | Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6 Nbd2 Bd6 O-O O-O dxc5 Bxc5 e4"],
+  ["Indian Defense","d4 | Nf6"],
+  ["Queen\u2019s Indian Defense","d4 Nf6 c4 e6 Nf3 | b6 g3 Ba6 b3 Bb4+ Bd2 Be7 Bg2 c6 Bc3 d5 Ne5 Nfd7"],
+  ["Nimzo-Indian Defense","d4 Nf6 c4 e6 Nc3 | Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7"],
+  ["Nimzo-Indian: Classical","d4 Nf6 c4 e6 Nc3 Bb4 | Qc2 O-O a3 Bxc3+ Qxc3 b6 Bg5 Bb7 e3 d6 f3 Nbd7"],
+  ["King\u2019s Indian Defense","d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 | Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Nd3 f5 Bd2 Nf6"],
+  ["Gr\u00fcnfeld Defense","d4 Nf6 c4 g6 Nc3 | d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5"],
+  ["Benoni Defense","d4 Nf6 c4 c5 | d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8"],
+  ["Catalan Opening","d4 Nf6 c4 e6 | g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7"],
+  ["Dutch Defense","d4 | f5 g3 Nf6 Bg2 e6 Nf3 Be7 O-O O-O c4 d6 Nc3 Qe8"],
+  ["Dutch: Stonewall","d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O | d5"],
+  ["English: Symmetrical","c4 c5 | Nf3 Nf6 Nc3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O e5"],
+  ["English: Reversed Sicilian","c4 e5 | Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7 d3 O-O"],
+  ["King\u2019s Indian Attack","Nf3 d5 | g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5"],
+  ["Bird\u2019s Opening","f4 | d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O d3 c5"],
+  ["Italian Game: Giuoco Piano","e4 e5 Nf3 Nc6 Bc4 Bc5 | c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Bxc3 d5 Bf6 Re1 Ne7 Rxe4 d6 Bg5 Bxg5 Nxg5"],
+  ["Italian Game: Giuoco Pianissimo","e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 | d3 d6 O-O O-O Re1 a6 Bb3 Ba7 Nbd2 Re8 h3 h6"],
+  ["Italian Game: Hungarian Defense","e4 e5 Nf3 Nc6 Bc4 | Be7 d4 d6 c3 Nf6 Nbd2 O-O O-O"],
+  ["Italian Game: Evans Gambit Declined","e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 | a4 a6 Nc3 Nf6 d3 d6 Bg5 h6"],
+  ["Scotch Gambit","e4 e5 Nf3 Nc6 d4 exd4 | Bc4 Nf6 e5 d5 Bb5 Ne4 Nxd4 Bd7"],
+  ["Scotch Game: Mieses Variation","e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 | Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6 b3 g6"],
+  ["Two Knights: Fried Liver Attack","e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 | Nxf7 Kxf7 Qf3+ Ke6 Nc3 Nb4"],
+  ["Two Knights: Traxler Counterattack","e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 | Bc5 Nxf7 Bxf2+ Kxf2 Nxe4+ Ke1 Qh4+ g3 Nxg3 Nxh8"],
+  ["Ruy Lopez: Closed","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 | Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7"],
+  ["Ruy Lopez: Marshall Attack","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 O-O c3 | d5 exd5 Nxd5 Nxe5 Nxe5 Rxe5 c6 d3 Bd6 Re1 Qh4 g3 Qh3"],
+  ["Ruy Lopez: Steinitz Defense Deferred","e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6 | c3 Bd7 d4 Nf6 O-O Be7 Re1 O-O"],
+  ["Ruy Lopez: Schliemann Defense","e4 e5 Nf3 Nc6 Bb5 | f5 Nc3 fxe4 Nxe4 d5 Nxe5 dxe4 Nxc6 Qg5 Qe2 Nf6"],
+  ["Ruy Lopez: Classical Defense","e4 e5 Nf3 Nc6 Bb5 | Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Bd2 Bxd2+ Nbxd2 d5"],
+  ["Petrov\u2019s Defense: Three Knights","e4 e5 Nf3 Nf6 | Nc3 Nc6 Bb5 Bb4 O-O O-O d3 Bxc3 bxc3 d6 Bg5 Qe7"],
+  ["Vienna Gambit","e4 e5 Nc3 Nf6 | f4 d5 fxe5 Nxe4 Nf3 Be7 d4 O-O Bd3 f5 exf6 Bxf6 O-O Nxc3 bxc3 Nc6"],
+  ["King\u2019s Gambit Accepted: Classical","e4 e5 f4 exf4 Nf3 | Be7 Bc4 Nf6 e5 Ng4 O-O Nc6 d4 d6"],
+  ["King\u2019s Gambit: Falkbeer Countergambit","e4 e5 f4 | d5 exd5 e4 d3 Nf6 dxe4 Nxe4 Nf3 Bc5 Qe2 Qe7 Bd2 Nxd2"],
+  ["Danish Gambit","e4 e5 d4 exd4 | c3 dxc3 Bc4 cxb2 Bxb2 d5 Bxd5 Nf6"],
+  ["Latvian Gambit","e4 e5 Nf3 | f5 Nxe5 Qf6 d4 d6 Nc4 fxe4 Nc3 Qg6 Ne3 c6"],
+  ["Englund Gambit","d4 e5 | dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+ Bd2 Qxb2 Bc3 Bb4 Qd2"],
+  ["Wayward Queen Attack","e4 e5 | Qh5 Nc6 Bc4 g6 Qf3 Nf6 Qb3 Qe7 Nc3 Nd4"],
+  ["Sicilian: Najdorf, Poisoned Pawn","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 | Bg5 e6 f4 Qb6 Qd2 Qxb2 Rb1 Qa3"],
+  ["Sicilian: Accelerated Dragon","e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 | g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 f3 Bd7"],
+  ["Sicilian: Grand Prix Attack","e4 c5 | Nc3 Nc6 f4 g6 Nf3 Bg7 Bc4 e6 f5 Nge7 d3 d6"],
+  ["Sicilian: Moscow Variation","e4 c5 Nf3 d6 | Bb5+ Bd7 Bxd7+ Qxd7 c4 Nc6 Nc3 Nf6 d4 cxd4 Nxd4 g6"],
+  ["Sicilian: Richter-Rauzer","e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 | Bg5 e6 Qd2 a6 O-O-O Bd7 f4 b5 Bxf6 gxf6 Nxc6 Bxc6"],
+  ["Sicilian: Chekhover Variation","e4 c5 Nf3 d6 d4 cxd4 | Qxd4 Nc6 Bb5 Bd7 Bxc6 Bxc6 Nc3 Nf6 Bg5 e6 O-O-O Be7"],
+  ["French: Rubinstein Variation","e4 e6 d4 d5 Nc3 dxe4 | Nxe4 Nd7 Nf3 Ngf6 Nxf6+ Nxf6 Bd3 c5 dxc5 Bxc5 Qe2 O-O"],
+  ["French: Burn Variation","e4 e6 d4 d5 Nc3 Nf6 | Bg5 dxe4 Nxe4 Be7 Bxf6 gxf6 Nf3 f5 Ng3 Nc6"],
+  ["French: King\u2019s Indian Attack","e4 e6 | d3 d5 Nd2 Nf6 Ngf3 c5 g3 Nc6 Bg2 Be7 O-O O-O"],
+  ["Caro-Kann: Fantasy Variation","e4 c6 d4 d5 | f3 dxe4 fxe4 e5 Nf3 exd4 Bc4 Nf6 Nxd4 Bc5"],
+  ["Caro-Kann: Bronstein-Larsen","e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 | Nxf6+ gxf6 Bc4 Bf5 Qe2 e6 Bf4 Bd6"],
+  ["Scandinavian: Qd6 Variation","e4 d5 exd5 Qxd5 Nc3 Qd6 | d4 Nf6 Nf3 a6 g3 Nc6 Bg2 Bg4"],
+  ["Scandinavian: Modern Variation","e4 d5 exd5 Nf6 | d4 Nxd5 Nf3 Bg4 Be2 e6 O-O Nc6 c4 Nb6"],
+  ["Pirc: Austrian Attack","e4 d6 d4 Nf6 Nc3 g6 f4 Bg7 Nf3 | c5 dxc5 Qa5 Bd3 Qxc5 Qe2 O-O Be3 Qa5 O-O Nc6"],
+  ["Pirc: Classical System","e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 | Be2 O-O O-O c6 a4 Nbd7 h3 Qc7"],
+  ["Pirc: 150 Attack","e4 d6 d4 Nf6 Nc3 g6 | Be3 Bg7 Qd2 O-O O-O-O c6 f3 b5 g4 Nbd7"],
+  ["Alekhine: Four Pawns Attack","e4 Nf6 e5 Nd5 d4 d6 | c4 Nb6 f4 dxe5 fxe5 Nc6 Be3 Bf5 Nc3 e6 Nf3 Be7"],
+  ["Alekhine: Modern Variation","e4 Nf6 e5 Nd5 d4 d6 Nf3 | dxe5 Nxe5 Nd7 Nxd7 Bxd7 Be2 e6 O-O Bd6 c4 Nb6"],
+  ["Nimzowitsch Defense","e4 | Nc6 d4 d5 e5 f6 f4 Bf5 Nf3 e6 Be2 Qd7"],
+  ["Owen\u2019s Defense","e4 | b6 d4 Bb7 Bd3 e6 Nf3 Nf6 Nbd2 c5 c3 Be7 O-O O-O"],
+  ["Queen\u2019s Gambit Declined: Orthodox","d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 | Nbd7 Rc1 c6 Bd3 dxc4 Bxc4 Nd5"],
+  ["Queen\u2019s Gambit Declined: Tartakower","d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 | h6 Bh4 b6 Bd3 Bb7 O-O Nbd7 Qe2 c5"],
+  ["Queen\u2019s Gambit Declined: Tarrasch","d4 d5 c4 e6 Nc3 | c5 cxd5 exd5 Nf3 Nc6 g3 Nf6 Bg2 Be7 O-O O-O Bg5 cxd4 Nxd4 h6"],
+  ["Queen\u2019s Gambit Declined: Ragozin","d4 d5 c4 e6 Nc3 Nf6 Nf3 | Bb4 Bg5 h6 Bh4 dxc4 e4 g5 Bg3 b5"],
+  ["Albin Countergambit","d4 d5 c4 | e5 dxe5 d4 Nf3 Nc6 g3 Be6 Nbd2 Qd7 Bg2 O-O-O O-O Nge7"],
+  ["Slav Defense: Exchange","d4 d5 c4 c6 | cxd5 cxd5 Nc3 Nf6 Nf3 Nc6 Bf4 a6 e3 Bg4"],
+  ["Semi-Slav: Botvinnik Variation","d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 | Bg5 dxc4 e4 b5 e5 h6 Bh4 g5 Nxg5 hxg5 Bxg5 Nbd7 exf6 Bb7 g3 c5"],
+  ["Queen\u2019s Gambit: Cambridge Springs","d4 d5 c4 e6 Nc3 Nf6 Bg5 | Nbd7 e3 c6 Nf3 Qa5 Nd2 Bb4 Qc2 O-O Bd3 dxc4 Bxc4 Nb6"],
+  ["Queen\u2019s Indian: Petrosian System","d4 Nf6 c4 e6 Nf3 b6 | a3 Bb7 Nc3 d5 cxd5 Nxd5 Qc2 Nxc3 Qxc3 Be7 e4 O-O"],
+  ["Nimzo-Indian: Samisch","d4 Nf6 c4 e6 Nc3 Bb4 | a3 Bxc3+ bxc3 c5 e3 Nc6 Bd3 O-O Ne2 b6 e4 Ne8"],
+  ["Bogo-Indian Defense","d4 Nf6 c4 e6 Nf3 | Bb4+ Bd2 Qe7 g3 Nc6 Nc3 Bxc3 Bxc3 Ne4 Rc1 O-O Bg2 Nxc3 Rxc3 d6"],
+  ["King\u2019s Indian: Samisch","d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 | f3 O-O Be3 e5 d5 Nh5 Qd2 f5 O-O-O Na6"],
+  ["King\u2019s Indian: Fianchetto","d4 Nf6 c4 g6 | g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nbd7 O-O e5 e4 c6 h3 Qb6"],
+  ["King\u2019s Indian: Four Pawns Attack","d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 | f4 O-O Nf3 c5 d5 e6 Be2 exd5 cxd5 Bg4"],
+  ["King\u2019s Indian: Mar del Plata","d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 | Ne7 Ne1 Nd7 Be3 f5 f3 f4 Bf2 g5"],
+  ["Gr\u00fcnfeld: Exchange Variation","d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 | Bg7 Be3 c5 Qd2 O-O Rc1 Qa5 Nf3 b6"],
+  ["Benko Gambit","d4 Nf6 c4 c5 d5 | b5 cxb5 a6 bxa6 Bxa6 Nc3 d6 e4 Bxf1 Kxf1 g6 g3 Bg7 Kg2 O-O"],
+  ["Modern Benoni","d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 | d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8 Nd2 Na6 Qc2 Nc7"],
+  ["Budapest Gambit","d4 Nf6 c4 | e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4+ Nbd2 Qe7 e3 Ngxe5 Nxe5 Nxe5 Be2"],
+  ["Trompowsky Attack","d4 Nf6 | Bg5 Ne4 Bf4 c5 f3 Qa5+ c3 Nf6 d5 Qb6 Qc2 e6 e4 exd5 exd5 d6"],
+  ["Torre Attack","d4 Nf6 Nf3 e6 | Bg5 c5 e3 cxd4 exd4 Be7 Nbd2 d5 Bd3 Nc6 c3 O-O"],
+  ["Catalan: Open Variation","d4 Nf6 c4 e6 g3 d5 Bg2 | dxc4 Nf3 a6 O-O Nc6 Qc2 Rb8 Qxc4 b5 Qd3 Nb4"],
+  ["Colle-Zukertort System","d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 b3 Nc6 O-O Bd6 Bb2 O-O Nbd2 b6"],
+  ["London System: Main Line","d4 d5 Bf4 c5 | e3 Nc6 c3 Nf6 Nd2 e6 Ngf3 Bd6 Bg3 O-O"],
+  ["Veresov Attack","d4 d5 | Nc3 Nf6 Bg5 Bf5 Bxf6 exf6 e3 Nd7 Bd3 Bxd3 Qxd3 c6"],
+  ["Dutch: Leningrad Variation","d4 f5 g3 Nf6 Bg2 g6 | Nf3 Bg7 O-O O-O c4 d6 Nc3 Qe8 d5 Na6"],
+  ["English: Four Knights","c4 e5 Nc3 Nf6 Nf3 Nc6 | e3 Bb4 Qc2 Bxc3 Qxc3 O-O Be2 e4 Nd4 Re8 Nxc6 dxc6"],
+  ["English: Botvinnik System","c4 e5 Nc3 Nc6 g3 g6 Bg2 Bg7 | e4 d6 Nge2 Nge7 O-O O-O d3 Nd4"],
+  ["English: Symmetrical Hedgehog","c4 c5 Nf3 Nf6 Nc3 e6 | g3 b6 Bg2 Bb7 O-O Be7 d4 cxd4 Qxd4 d6 Rd1 a6"],
+  ["R\u00e9ti: Advance Variation","Nf3 d5 c4 d4 | b4 c5 bxc5 e6 e3 Bxc5 exd4 Bxd4 Nxd4 Qxd4 Nc3 Nf6"],
+  ["Bird\u2019s Opening: From\u2019s Gambit","f4 | e5 fxe5 d6 exd6 Bxd6 Nf3 Nf6 g3 Ng4"],
+  ["Larsen\u2019s Opening: Main Line","b3 e5 Bb2 Nc6 | e3 Nf6 Bb5 Bd6 Bxc6 dxc6 Nf3 Qe7 d4 Nd7"],
+  ["Sokolsky Opening","b4 | e5 Bb2 Bxb4 Bxe5 Nf6 Nf3 O-O e3 d6 Bb2 Nc6"]
 ];
 
 function normSan(s) { return s.replace(/[+#?!]/g, ""); }
@@ -880,7 +1025,7 @@ function buildBook() {
     var parts = o[1].split("|");
     var head = parts[0].trim().split(/\s+/).filter(Boolean);
     var tail = parts.length > 1 ? parts[1].trim().split(/\s+/).filter(Boolean) : [];
-    var all = head.concat(tail);
+    var all = head.concat(tail).map(normSan);
     for (var k = 1; k <= all.length; k++) {
       var key = all.slice(0, k).join(" ");
       if (k > head.length || !map[key]) map[key] = o[0];
@@ -1018,6 +1163,7 @@ function refreshLabels() {
   buildSummary();
   updateList();
   drawGraph();
+  drawClock();
 }
 
 /* ----- the review summary, with counts you can tap ----- */
@@ -1383,6 +1529,7 @@ function showEval() {
   showVerdict();
   showCoach();
   drawGraph();
+  drawClock();
   showLine();
   $("arrow").innerHTML = "";
   fill.style.top = flipped ? "0" : "auto";
@@ -1558,16 +1705,71 @@ function graphPick(e) {
 }
 
 /* =====================================================================
-   THE COACH: strengths, weaknesses and a practice plan from your games
+   THE CLOCK GRAPH (games with clock times, such as chess.com games)
    ===================================================================== */
-var COACH_KEY = "cr_coach_v1", batchRunning = false, batchCancel = false;
-function loadCoach() { try { return JSON.parse(localStorage.getItem(COACH_KEY) || "[]") || []; } catch (e) { return []; } }
-var coachGames = loadCoach();
-function saveCoach() { try { localStorage.setItem(COACH_KEY, JSON.stringify(coachGames.slice(-30))); } catch (e) {} }
+var CKW = 480, CKH = 120, CKP = 6;
+function ckx(i) { return CKP + (moves.length ? i / moves.length : 0) * (CKW - 2 * CKP); }
+function drawClock() {
+  var box = $("clockBox");
+  if (!clocks || !moves.length) { box.style.display = "none"; return; }
+  box.style.display = "block";
+  var mx = Math.max.apply(null, clocks) || 1, svg = $("clockGraph");
+  function cy(v) { return CKH - 8 - (Math.max(0, v) / mx) * (CKH - 16); }
+  var s = '<rect width="' + CKW + '" height="' + CKH + '" fill="var(--bar-dark)"/>';
+  s += '<rect x="0" y="' + cy(30).toFixed(1) + '" width="' + CKW + '" height="' + (CKH - cy(30)).toFixed(1) + '" fill="rgba(211,58,44,.2)"/>';
+  ["w", "b"].forEach(function (side) {
+    var pts = [];
+    for (var i = 1; i <= moves.length; i++) if (moves[i - 1].color === side) pts.push(ckx(i).toFixed(1) + "," + cy(clocks[i - 1]).toFixed(1));
+    if (pts.length > 1) s += '<polyline fill="none" stroke="' + (side === "w" ? "var(--bar-light)" : "var(--arrow)") + '" stroke-width="2" points="' + pts.join(" ") + '"/>';
+  });
+  for (var i2 = 1; i2 <= moves.length; i2++) {
+    var c = classify(i2);
+    if (c && (c.kind === "mistake" || c.kind === "blunder")) {
+      s += '<circle cx="' + ckx(i2).toFixed(1) + '" cy="' + cy(clocks[i2 - 1]).toFixed(1) + '" r="4" fill="var(--c-' + KCOLOR[c.kind] + ')" stroke="var(--bg)" stroke-width="1.5"/>';
+    }
+  }
+  var x = ckx(ply).toFixed(1);
+  s += '<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + CKH + '" stroke="var(--arrow)" stroke-width="2" opacity=".6"/>';
+  svg.innerHTML = s;
+
+  var longest = { w: [0, 0], b: [0, 0] };
+  for (var j = 3; j <= moves.length; j++) {
+    var spent = Math.max(0, clocks[j - 3] - clocks[j - 1]), sd = moves[j - 1].color;
+    if (spent > longest[sd][0]) longest[sd] = [spent, j];
+  }
+  function one(sd, nm) { return longest[sd][1] ? nm + "\u2019s longest think: " + Math.round(longest[sd][0]) + " s on move " + moveNum(longest[sd][1]) + ". " : ""; }
+  $("clockInfo").textContent = "Seconds left on each clock: White is the pale line, Black the orange one. The red band is under 30 seconds, and red or orange dots are mistakes. " + one("w", "White") + one("b", "Black");
+}
+function svgPick(e, el, W, P) {
+  if (!moves.length) return;
+  var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+  go(Math.max(0, Math.min(moves.length, Math.round((x - P) / (W - 2 * P) * moves.length))));
+}
+
+/* =====================================================================
+   THE COACH: your last 30 games, strengths, openings, progress and puzzles
+   ===================================================================== */
+var CD_KEY = "cr_coach_v2", batchRunning = false, batchCancel = false;
+function loadCD() {
+  try { var d = JSON.parse(localStorage.getItem(CD_KEY) || "null"); if (d && d.games && d.puzzles) return d; } catch (e) {}
+  return { user: "", src: "chesscom", games: [], puzzles: [] };
+}
+var CD = loadCD();
+function saveCD() { try { localStorage.setItem(CD_KEY, JSON.stringify(CD)); } catch (e) {} }
+function recent() { return CD.games.slice().sort(function (a, b) { return a.when - b.when; }).slice(-30); }
 function hashStr(s) {
   var h = 5381;
   for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
+}
+var CPROG = { k: 0, n: 1 };
+function cprog(label, done, total) {
+  var first = label.indexOf("Analysing") === 0, second = label.indexOf("Checking") === 0;
+  var base = first ? 0 : second ? 0.6 : 0.85, span = first ? 0.6 : second ? 0.25 : 0.15;
+  var frac = (CPROG.k + base + span * (done / Math.max(1, total))) / CPROG.n;
+  $("cprog").style.display = "block"; $("cprogfill").style.width = Math.round(frac * 100) + "%";
+  $("coachMsg").className = "msg";
+  $("coachMsg").textContent = "Game " + (CPROG.k + 1) + " of " + CPROG.n + ": " + label.toLowerCase() + " (" + done + " of " + total + ")\u2026";
 }
 
 // Material the mover loses along the engine's line after the move
@@ -1587,9 +1789,42 @@ function missedGain(i) {
   return gainB - mine;
 }
 
-function gameFacts(side) {
+
+function openingFamily(name) {
+  var n = name.split(":")[0].trim();
+  if (/^Sicilian/.test(n)) return "Sicilian Defense";
+  if (/^French/.test(n)) return "French Defense";
+  if (/^Caro-Kann/.test(n)) return "Caro-Kann Defense";
+  if (/^Scandinavian/.test(n)) return "Scandinavian Defense";
+  if (/^Queen.s Gambit/.test(n)) return "Queen\u2019s Gambit";
+  if (/^King.s Gambit/.test(n)) return "King\u2019s Gambit";
+  if (/^Four Knights/.test(n)) return "Four Knights Game";
+  if (/^Petrov/.test(n)) return "Petrov\u2019s Defense";
+  if (/^King.s Indian/.test(n) && /Attack/.test(n)) return "King\u2019s Indian Attack";
+  if (/^Two Knights/.test(n)) return "Two Knights Defense";
+  return n;
+}
+
+function openingInfo() {
+  if (!BOOK) BOOK = buildBook();
+  if (fens[0] !== START_FEN) return { name: "Custom start position", plies: 0, dev: null };
+  var k = 0, name = null;
+  while (k < Math.min(24, moves.length)) {
+    var key = moves.slice(0, k + 1).map(function (m) { return normSan(m.san); }).join(" ");
+    if (!BOOK[key]) break;
+    name = BOOK[key]; k++;
+  }
+  var dev = (k < moves.length && k < 24) ? { n: moveNum(k + 1), san: moves[k].san, color: moves[k].color } : null;
+  if (!name) name = "Unlisted opening (1. " + moves[0].san + ")";
+  return { name: name, plies: k, dev: dev };
+}
+
+function gameFacts(side, meta) {
   if (!labelsReady || !moves.length) return null;
-  var f = { id: gameId, side: side, name: names[side], n: 0, sumAcc: 0, accuracy: 0,
+  meta = meta || {};
+  var f = { id: gameId, side: side, name: names[side], opp: names[side === "w" ? "b" : "w"], when: meta.when || Date.now(),
+    result: meta.result || "?", kind: meta.kind || "", url: meta.url || "", pgn: currentPGN, clk: clocks ? clocks.map(Math.round) : null,
+    n: 0, sumAcc: 0, accuracy: 0,
     phase: { opening: { n: 0, a: 0 }, middlegame: { n: 0, a: 0 }, endgame: { n: 0, a: 0 } },
     blunders: 0, mistakes: 0, inaccuracies: 0, hung: 0, missed: 0, worseN: 0, worseA: 0, winN: 0, winA: 0, blown: 0,
     book: 0, brilliant: 0, hasClock: !!clocks, timed: 0, fast: 0, fastBad: 0, lowTimeN: 0, lowTimeBad: 0 };
@@ -1620,24 +1855,52 @@ function gameFacts(side) {
     }
   }
   f.accuracy = gameAccuracy(list, moveWeights());
+  f.opening = openingInfo();
+  f.family = openingFamily(f.opening.name);
   return f;
 }
 
-function recordFacts() {
-  var f = gameFacts($("coachSide").value);
-  if (!f || !f.n) return;
-  coachGames = coachGames.filter(function (g) { return g.id !== f.id; });
-  coachGames.push(f);
-  saveCoach();
-  renderCoach();
+// Positions where the player went wrong become puzzles
+function makePuzzles(side, f) {
+  var out = [], opp = side === "w" ? "b" : "w";
+  for (var i = 1; i <= moves.length; i++) {
+    if (moves[i - 1].color !== side) continue;
+    var c = classify(i);
+    if (!c || (c.kind !== "mistake" && c.kind !== "blunder") || c.loss < 12 || !c.bestUci) continue;
+    var ck = checked[i], bestE = ck ? ck.best : evals[i - 1];
+    var mate = mateIn(bestE, side), sim = bestE && bestE.pv ? simulate(fens[i - 1], bestE.pv, 4) : { fen: fens[i - 1] };
+    var gain = balance(sim.fen, side) - balance(fens[i - 1], side);
+    var hung = threatsBy(fens[i], opp).some(function (th) { return (th.free && th.gain >= 1) || th.gain >= 2; });
+    out.push({ id: gameId + ":" + i, gameId: gameId, fen: fens[i - 1], side: side, bestUci: c.bestUci, bestSan: c.bestSan,
+      playedSan: moves[i - 1].san, loss: Math.round(c.loss), pB: c.pB, mate: mate, moveNo: moveNum(i), opp: f.opp, when: f.when,
+      line: lineText(fens[i - 1], bestE && bestE.pv, 4),
+      theme: mate ? "There is a forced checkmate." : gain >= 2 ? "Look for a way to win material." : hung ? "Check what your move leaves undefended, and what the opponent threatens." : "Look for the strongest active move.",
+      solved: false, attempts: 0 });
+  }
+  out.sort(function (a, b) { return b.loss - a.loss; });
+  return out.slice(0, 4);
+}
+
+function storeGame(f, pz) {
+  CD.games = CD.games.filter(function (g) { return g.id !== f.id; });
+  CD.games.push(f);
+  CD.games.sort(function (a, b) { return a.when - b.when; });
+  CD.games = CD.games.slice(-60);
+  var old = {};
+  CD.puzzles.forEach(function (p) { old[p.id] = p; });
+  CD.puzzles = CD.puzzles.filter(function (p) { return p.gameId !== f.id; });
+  pz.forEach(function (p) { if (old[p.id]) { p.solved = old[p.id].solved; p.attempts = old[p.id].attempts; } CD.puzzles.push(p); });
+  CD.puzzles.sort(function (a, b) { return b.when - a.when || b.loss - a.loss; });
+  CD.puzzles = CD.puzzles.slice(0, 80);
+  saveCD();
 }
 
 function aggregate() {
-  var a = { games: coachGames.length, n: 0, sumAcc: 0, acc: 0, accuracy: 0,
+  var a = { games: recent().length, n: 0, sumAcc: 0, acc: 0, accuracy: 0,
     phase: { opening: { n: 0, a: 0 }, middlegame: { n: 0, a: 0 }, endgame: { n: 0, a: 0 } },
     blunders: 0, mistakes: 0, inaccuracies: 0, hung: 0, missed: 0, worseN: 0, worseA: 0, winN: 0, winA: 0, blown: 0,
     book: 0, brilliant: 0, clockGames: 0, timed: 0, fast: 0, fastBad: 0, lowTimeN: 0, lowTimeBad: 0 };
-  coachGames.forEach(function (f) {
+  recent().forEach(function (f) {
     ["n", "sumAcc", "blunders", "mistakes", "inaccuracies", "hung", "missed", "worseN", "worseA", "winN", "winA", "blown",
      "book", "brilliant", "timed", "fast", "fastBad", "lowTimeN", "lowTimeBad"].forEach(function (k) { a[k] += f[k] || 0; });
     ["opening", "middlegame", "endgame"].forEach(function (p) { a.phase[p].n += f.phase[p].n; a.phase[p].a += f.phase[p].a; });
@@ -1760,17 +2023,18 @@ var ADVICE = {
   }
 };
 
+
 function renderCoach() {
-  var box = $("coachOut");
-  if (!coachGames.length) {
-    box.innerHTML = '<p class="note">Analyse a game, or import your games and tap \u201cReview my last 5 games\u201d, and I\u2019ll show your strengths, what to work on and a practice plan. Results are stored only on this device.</p>';
+  var box = $("coachOut"), g = recent();
+  if (!g.length) {
+    box.innerHTML = '<p class="note">Enter your username above and tap Analyse. When the games are done, your strengths, weak spots and a practice plan appear here.</p>';
     return;
   }
   var a = aggregate(), S = skillList(a), html = "";
-  html += "<p><b>" + a.games + " game" + (a.games === 1 ? "" : "s") + " reviewed.</b> Average accuracy " + a.accuracy.toFixed(0) +
-    "%, roughly " + estRating(a.accuracy) + " strength. " +
-    (a.games < 3 ? "This is a small sample, so treat it as a first impression; review more games for reliable patterns." : "") + "</p>";
-
+  var won = g.filter(function (x) { return x.result === "Won"; }).length, lost = g.filter(function (x) { return x.result === "Lost"; }).length, drew = g.length - won - lost;
+  html += "<p><b>" + g.length + " game" + (g.length === 1 ? "" : "s") + " analysed</b> for " + esc(CD.user) + " (" + won + " won, " + drew + " drawn, " + lost + " lost). Average accuracy " +
+    a.accuracy.toFixed(0) + "%, roughly " + estRating(a.accuracy) + " strength. " +
+    (g.length < 10 ? "A small sample, so treat this as a first impression; more games make it more reliable." : "") + "</p>";
   function skillRow(s, label) {
     return '<div class="skill"><b>' + esc(s.name) + '</b><span class="chip ' + s.status + '">' + label + "</span><small>" + esc(s.evidence) + "</small></div>";
   }
@@ -1778,12 +2042,10 @@ function renderCoach() {
   var weak = S.filter(function (s) { return s.status === "weak"; }).sort(function (x, y) { return y.severity - x.severity; });
   var solid = S.filter(function (s) { return s.status === "solid"; });
   var nod = S.filter(function (s) { return s.status === "nodata"; });
-
   if (strong.length) html += "<h3>What you do well</h3>" + strong.map(function (s) { return skillRow(s, "Strength"); }).join("");
   if (weak.length) html += "<h3>What needs work</h3>" + weak.map(function (s) { return skillRow(s, "Needs work"); }).join("");
   if (solid.length) html += "<h3>Steady</h3>" + solid.map(function (s) { return skillRow(s, "Solid"); }).join("");
   if (nod.length) html += "<h3>Not enough data yet</h3><p>" + nod.map(function (s) { return esc(s.name); }).join(", ") + ".</p>";
-
   if (weak.length) {
     html += "<h3>How to improve, step by step</h3>";
     weak.slice(0, 3).forEach(function (s) {
@@ -1792,38 +2054,273 @@ function renderCoach() {
     });
     html += "<h3>Your 2-week plan</h3><ol>";
     weak.slice(0, 2).forEach(function (s) { html += "<li>" + esc(ADVICE[s.key].daily) + "</li>"; });
-    html += "<li>Twice a week, load one of your losses here, step to each mistake and use Try the better move. Write one sentence: what I missed and what I will check next time.</li>" +
-            "<li>Play a few games a day at 10|0 or slower, and run your safety check before every move.</li>" +
-            "<li>After two weeks, review your last 5 games again and compare.</li></ol>";
+    html += "<li>Twice a week, open one of your losses in the viewer above, step to each mistake and use Try the better move. Write one sentence: what I missed and what I will check next time.</li>" +
+            "<li>Work through the puzzles made from your own mistakes (below), a few each day.</li>" +
+            "<li>After two weeks, analyse your latest games again and compare the progress chart.</li></ol>";
   } else {
-    html += "<h3>Your 2-week plan</h3><p>Nothing stands out as a clear weakness yet, which is a good sign. To keep improving: do 15 minutes of puzzles daily, review one loss a week with Try the better move, and review your last 5 games again in two weeks.</p>";
+    html += "<h3>Your 2-week plan</h3><p>Nothing stands out as a clear weakness yet, which is a good sign. Keep improving: do 15 minutes of puzzles daily, review one loss a week with Try the better move, and analyse your latest games again in two weeks.</p>";
   }
   box.innerHTML = html;
 }
 
-async function batchReview(n) {
+/* ----- progress over time ----- */
+function avgOf(arr, k) { return arr.length ? arr.reduce(function (s, x) { return s + x[k]; }, 0) / arr.length : 0; }
+function renderProgress() {
+  var svg = $("progChart"), info = $("progInfo"), g = recent();
+  if (g.length < 2) { svg.style.display = "none"; svg.innerHTML = ""; info.textContent = g.length ? "Analyse more games to see a trend." : ""; return; }
+  svg.style.display = "block";
+  var W = 480, H = 160, P = 22, n = g.length;
+  function x(i) { return P + (i / (n - 1)) * (W - 2 * P); }
+  function y(v) { return H - P - (v / 100) * (H - 2 * P); }
+  var s = '<rect width="' + W + '" height="' + H + '" rx="8" fill="var(--bar-dark)"/>';
+  [0, 50, 100].forEach(function (v) {
+    s += '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="rgba(143,163,166,.35)" stroke-dasharray="4 4"/>' +
+         '<text x="3" y="' + (y(v) + 4) + '" font-size="10" fill="#8fa3a6">' + v + "</text>";
+  });
+  var pts = g.map(function (f, i) { return x(i).toFixed(1) + "," + y(f.accuracy).toFixed(1); });
+  var roll = g.map(function (f, i) { var w = g.slice(Math.max(0, i - 4), i + 1); return x(i).toFixed(1) + "," + y(avgOf(w, "accuracy")).toFixed(1); });
+  s += '<polyline fill="none" stroke="var(--bar-light)" stroke-width="1.5" opacity=".6" points="' + pts.join(" ") + '"/>';
+  s += '<polyline fill="none" stroke="var(--arrow)" stroke-width="2.5" points="' + roll.join(" ") + '"/>';
+  g.forEach(function (f, i) {
+    var col = f.result === "Won" ? "var(--c-best)" : f.result === "Lost" ? "var(--c-blunder)" : "var(--bar-light)";
+    s += '<circle data-i="' + i + '" cx="' + x(i).toFixed(1) + '" cy="' + y(f.accuracy).toFixed(1) + '" r="6" fill="' + col + '" stroke="var(--bg)" stroke-width="1.5" style="cursor:pointer"/>';
+  });
+  svg.innerHTML = s;
+  var txt;
+  if (n < 6) txt = "Analyse more games to see a trend (at least 6).";
+  else {
+    var half = Math.min(10, Math.floor(n / 2)), A = g.slice(-half), B = g.slice(-2 * half, -half);
+    var dAcc = avgOf(A, "accuracy") - avgOf(B, "accuracy"), bA = avgOf(A, "blunders"), bB = avgOf(B, "blunders");
+    txt = "Your latest " + half + " games average " + avgOf(A, "accuracy").toFixed(0) + "% accuracy, " + (dAcc >= 0 ? "up " : "down ") + Math.abs(dAcc).toFixed(1) +
+      " points on the " + half + " before. Blunders per game: " + bA.toFixed(1) + " (before: " + bB.toFixed(1) + ").";
+  }
+  info.innerHTML = esc(txt) + '<div style="margin-top:4px">Each dot is a game (green won, red lost); the orange line is the 5-game average. Tap a dot for details.</div>';
+}
+$("progChart").addEventListener("click", function (e) {
+  var c = e.target.closest ? e.target.closest("circle[data-i]") : null;
+  if (!c) return;
+  var f = recent()[+c.dataset.i];
+  if (!f) return;
+  $("progInfo").innerHTML = esc(new Date(f.when).toLocaleDateString() + " \u00b7 " + (f.side === "w" ? "White" : "Black") + " vs " + f.opp + " \u00b7 " + f.result + " \u00b7 accuracy " + f.accuracy.toFixed(0) +
+    "% \u00b7 " + f.blunders + " blunder" + (f.blunders === 1 ? "" : "s") + " \u00b7 " + f.opening.name) +
+    '<div><button class="ghost small" data-open="' + c.dataset.i + '">Open this game</button></div>';
+});
+$("progInfo").addEventListener("click", function (e) {
+  var i = e.target.dataset && e.target.dataset.open;
+  if (i === undefined) return;
+  var f = recent()[+i];
+  if (!f || batchRunning) return;
+  if (setGame(f.pgn, true)) { clocks = f.clk || null; flipped = f.side === "b"; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+});
+
+/* ----- opening repertoire ----- */
+function renderRepertoire() {
+  var box = $("repOut"), g = recent();
+  if (!g.length) { box.innerHTML = '<p class="note">Your openings will appear here.</p>'; return; }
+  var R = { w: {}, b: {} };
+  g.forEach(function (f) {
+    var t0 = R[f.side][f.family] || (R[f.side][f.family] = { n: 0, w: 0, d: 0, l: 0, acc: 0, accN: 0, devMe: {}, devOpp: {} });
+    t0.n++;
+    if (f.result === "Won") t0.w++; else if (f.result === "Lost") t0.l++; else t0.d++;
+    if (f.phase.opening.n) { t0.acc += f.phase.opening.a / f.phase.opening.n; t0.accN++; }
+    if (f.opening.dev) {
+      var key = f.opening.dev.n + (f.opening.dev.color === "w" ? ". " : "\u2026 ") + f.opening.dev.san;
+      var bucket = f.opening.dev.color === f.side ? t0.devMe : t0.devOpp;
+      bucket[key] = (bucket[key] || 0) + 1;
+    }
+  });
+  function top(o) { var best = null; Object.keys(o).forEach(function (k) { if (!best || o[k] > o[best]) best = k; }); return best; }
+  var html = "", notes = [];
+  [["w", "As White"], ["b", "As Black"]].forEach(function (p) {
+    var names2 = Object.keys(R[p[0]]).sort(function (a, b) { return R[p[0]][b].n - R[p[0]][a].n; }).slice(0, 6);
+    if (!names2.length) return;
+    html += "<p><b>" + p[1] + "</b></p><table><tr><th>Opening</th><th>Games</th><th>Score</th><th>Opening play</th></tr>";
+    names2.forEach(function (nm) {
+      var t0 = R[p[0]][nm], score = Math.round((t0.w + t0.d / 2) / t0.n * 100), oa = t0.accN ? Math.round(t0.acc / t0.accN) : null;
+      html += "<tr><td>" + esc(nm) + "</td><td>" + t0.n + "</td><td>" + score + "% (" + t0.w + "-" + t0.d + "-" + t0.l + ")</td><td>" + (oa === null ? "-" : oa + "%") + "</td></tr>";
+      var d1 = top(t0.devMe);
+      if (d1 && t0.n >= 2) notes.push("In the " + nm + " (" + p[1].toLowerCase() + ") you usually leave theory with " + d1 + ".");
+    });
+    html += "</table>";
+  });
+  var flat = [];
+  ["w", "b"].forEach(function (sd) { Object.keys(R[sd]).forEach(function (k) { var t0 = R[sd][k]; flat.push({ side: sd, name: k, t: t0 }); }); });
+  var ok = flat.filter(function (o) { return o.t.n >= 2; });
+  if (ok.length) {
+    var bestO = ok.slice().sort(function (a, b) { return (b.t.w + b.t.d / 2) / b.t.n - (a.t.w + a.t.d / 2) / a.t.n; })[0];
+    notes.unshift("Your most successful opening: " + bestO.name + " as " + (bestO.side === "w" ? "White" : "Black") + " (" + Math.round((bestO.t.w + bestO.t.d / 2) / bestO.t.n * 100) + "% from " + bestO.t.n + " games).");
+    var weakO = ok.filter(function (o) { return o.t.accN; }).sort(function (a, b) { return a.t.acc / a.t.accN - b.t.acc / b.t.accN; })[0];
+    if (weakO && weakO !== bestO) notes.push("Your shakiest opening play is in the " + weakO.name + " as " + (weakO.side === "w" ? "White" : "Black") + " (" + Math.round(weakO.t.acc / weakO.t.accN) + "% quality in the first 10 moves). Study the first 10 moves of that line.");
+  }
+  var unl = flat.reduce(function (s, o) { return s + (/^Unlisted/.test(o.name) ? o.t.n : 0); }, 0);
+  if (unl >= 3) notes.push(unl + " of your games began with a line outside this tool\u2019s book. Choosing one standard setup and playing it every game will teach you its ideas much faster.");
+  box.innerHTML = html + (notes.length ? "<ul>" + notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "");
+}
+
+/* ----- puzzles from your mistakes ----- */
+var PZ = { order: [], k: 0, g: null, p: null, sel: null, targets: [], done: false, busy: false, hl: null };
+function updatePzCount() {
+  var n = CD.puzzles.length, s = CD.puzzles.filter(function (p) { return p.solved; }).length;
+  $("pzEmpty").style.display = n ? "none" : "block";
+  $("pzMain").style.display = n ? "block" : "none";
+  $("pzCount").textContent = n + " puzzle" + (n === 1 ? "" : "s") + " from your mistakes, " + s + " solved.";
+}
+function pzRefresh() {
+  PZ.order = CD.puzzles.slice().sort(function (a, b) { return (a.solved ? 1 : 0) - (b.solved ? 1 : 0) || b.loss - a.loss; });
+  updatePzCount();
+  if (PZ.order.length) { PZ.k = 0; pzLoad(); }
+}
+function pzLoad() {
+  var p = PZ.order[PZ.k % PZ.order.length];
+  PZ.p = p; PZ.g = new Chess(p.fen); PZ.sel = null; PZ.targets = []; PZ.done = false; PZ.hl = null; PZ.hint = 0;
+  $("pzTitle").innerHTML = "<b>" + who(p.side) + " to move.</b> From your game against " + esc(p.opp) + ", move " + p.moveNo + ". In the game you played " + esc(p.playedSan) + ", which lost about " + p.loss + " points. Find the better move.";
+  $("pzMsg").className = "msg"; $("pzMsg").textContent = "";
+  pzDraw();
+}
+function pzDraw() {
+  var el = $("pzBoard"), g = PZ.g, flip = PZ.p.side === "b";
+  el.innerHTML = "";
+  for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) {
+    var file = flip ? 7 - j : j, rank = flip ? i : 7 - i, name = FILES[file] + (rank + 1), pc = g.get(name);
+    var d = document.createElement("div");
+    d.className = "sq " + ((file + rank) % 2 === 0 ? "d" : "l");
+    d.dataset.sq = name;
+    if (PZ.hl && (name === PZ.hl.from || name === PZ.hl.to)) d.classList.add("last");
+    if (name === PZ.sel) d.classList.add("pick");
+    if (PZ.targets.indexOf(name) !== -1) d.classList.add(pc ? "cap" : "dot");
+    if (pc) { var sp = document.createElement("span"); sp.className = "pc " + pc.color; sp.textContent = GLYPH[pc.type]; d.appendChild(sp); }
+    el.appendChild(d);
+  }
+}
+function pzExplain() {
+  var p = PZ.p, mv = moveObj(p.fen, p.bestUci), ideas = "";
+  try { ideas = mv ? ideasFor(p.fen, mv, { mate: p.mate, ahead: p.pB }).join(" ") : ""; } catch (e) {}
+  return p.bestSan + " is the engine\u2019s choice. " + ideas + (p.line ? " The line goes " + p.line + "." : "");
+}
+function pzSolved(prefix) {
+  var p = PZ.p;
+  p.solved = true; PZ.done = true; saveCD(); updatePzCount();
+  $("pzMsg").className = "msg"; $("pzMsg").textContent = prefix + pzExplain();
+  pzDraw();
+}
+$("pzBoard").addEventListener("click", function (e) {
+  var cell = e.target.closest ? e.target.closest(".sq") : null;
+  if (!cell || !PZ.p || PZ.done || PZ.busy) return;
+  var sq = cell.dataset.sq, g = PZ.g;
+  if (PZ.sel && PZ.targets.indexOf(sq) !== -1) { pzPlay(PZ.sel, sq); return; }
+  var pc = g.get(sq);
+  if (pc && pc.color === g.turn()) { PZ.sel = sq; PZ.targets = g.moves({ square: sq, verbose: true }).map(function (m) { return m.to; }); }
+  else { PZ.sel = null; PZ.targets = []; }
+  pzDraw();
+});
+async function pzPlay(from, to) {
+  var p = PZ.p, g = PZ.g, mv = g.move({ from: from, to: to, promotion: "q" });
+  PZ.sel = null; PZ.targets = [];
+  if (!mv) { pzDraw(); return; }
+  p.attempts = (p.attempts || 0) + 1;
+  var uci = uciOf(mv);
+  if (uci === p.bestUci) { pzSolved("Correct! "); return; }
+  PZ.busy = true; pzDraw();
+  $("pzMsg").className = "msg"; $("pzMsg").textContent = "Checking your move\u2026";
+  var rs = POOL.workers.length ? await Promise.all([engineRun(p.fen, 10, null, true), engineRun(p.fen, 10, uci, true)]) : [null, null];
+  PZ.busy = false;
+  if (PZ.p !== p) return;
+  if (rs[0] && rs[1]) {
+    var bE = toWhite(p.fen, rs[0].score, rs[0].best, 10, rs[0].pv), pE = toWhite(p.fen, rs[1].score, rs[1].best, 10, rs[1].pv);
+    var j = judge(p.side, bE, pE, uci === bE.best);
+    if (j.loss < 5) { pzSolved("Also a strong move (" + mv.san + "). "); return; }
+    PZ.g = new Chess(p.fen); pzDraw(); saveCD();
+    $("pzMsg").textContent = "Not quite: " + mv.san + " drops about " + Math.round(j.loss) + " points of winning chances. Try again, or tap Hint.";
+    return;
+  }
+  PZ.g = new Chess(p.fen); pzDraw(); saveCD();
+  $("pzMsg").textContent = "Not the engine\u2019s choice (" + mv.san + "). Try again, or tap Hint.";
+}
+$("pzHint").onclick = function () {
+  var p = PZ.p; if (!p || PZ.done) return;
+  PZ.hint = (PZ.hint || 0) + 1;
+  if (PZ.hint === 1) $("pzMsg").textContent = "Hint: " + p.theme;
+  else {
+    PZ.sel = p.bestUci.slice(0, 2);
+    PZ.targets = PZ.g.moves({ square: PZ.sel, verbose: true }).map(function (m) { return m.to; });
+    $("pzMsg").textContent = "Hint: move the highlighted piece.";
+    pzDraw();
+  }
+};
+$("pzShow").onclick = function () {
+  var p = PZ.p; if (!p) return;
+  var g = new Chess(p.fen);
+  g.move({ from: p.bestUci.slice(0, 2), to: p.bestUci.slice(2, 4), promotion: p.bestUci.length > 4 ? p.bestUci[4] : undefined });
+  PZ.g = g; PZ.done = true; PZ.sel = null; PZ.targets = []; PZ.hl = { from: p.bestUci.slice(0, 2), to: p.bestUci.slice(2, 4) };
+  p.attempts = (p.attempts || 0) + 1; saveCD();
+  $("pzMsg").className = "msg"; $("pzMsg").textContent = pzExplain();
+  pzDraw();
+};
+$("pzNext").onclick = function () {
+  if (!PZ.order.length) return;
+  PZ.k++;
+  // skip puzzles you have already solved, if any are left
+  var guard = 0;
+  while (PZ.order[PZ.k % PZ.order.length].solved && guard++ < PZ.order.length) PZ.k++;
+  pzLoad();
+};
+
+function renderCoachAll() { renderCoach(); renderProgress(); renderRepertoire(); pzRefresh(); }
+
+/* ----- the 30-game run ----- */
+function coachEnd(restore, list) {
+  batchRunning = false; batchCancel = false; QUIET = false;
+  document.body.classList.remove("busy");
+  $("bCoachRun").textContent = "Analyse my last 30 games";
+  $("cprog").style.display = "none"; $("cprogfill").style.width = "0";
+  if (restore && list && list.length) setGame(list[0].pgn, false);
+  renderCoachAll();
+}
+async function coachRun() {
   var msg = $("coachMsg");
   if (batchRunning) { batchCancel = true; stopAnalysis(); return; }
-  if (!importGames.length) { msg.className = "msg err"; msg.textContent = "Import your games first (the Import box above), then tap this again."; return; }
+  var user = $("cUser").value.trim(), src = $("cSrc").value;
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(user)) { msg.className = "msg err"; msg.textContent = "Enter your username first."; return; }
   if (!POOL.workers.length) { msg.className = "msg err"; msg.textContent = "The engine is still loading. Try again in a moment."; return; }
-  batchRunning = true; batchCancel = false; msg.className = "msg";
-  $("bBatch").textContent = "Stop review";
-  var list = importGames.slice(0, n), done = 0;
-  for (var k = 0; k < list.length && !batchCancel; k++) {
-    var g = list[k];
-    msg.textContent = "Reviewing game " + (k + 1) + " of " + list.length + "\u2026";
-    if (!setGame(g.pgn, false)) continue;
-    $("coachSide").value = g.me; flipped = g.me === "b"; render();
-    if (coachGames.some(function (f) { return f.id === gameId && f.side === g.me; })) { done++; continue; }
-    var ok = await analyseGame();
+  batchRunning = true; batchCancel = false; document.body.classList.add("busy");
+  $("bCoachRun").textContent = "Stop"; msg.className = "msg"; msg.textContent = "Fetching your games\u2026";
+  var list = [];
+  try {
+    list = await (src === "chesscom" ? fetchChessCom(user, 30) : fetchLichess(user, 30));
+    saveUser(user, src);
+  } catch (e) {
+    msg.className = "msg err";
+    msg.textContent = (e && e.message && e.message.indexOf("Failed to fetch") < 0) ? e.message : "Couldn\u2019t reach the site. Check your connection and try again.";
+    coachEnd(false); return;
+  }
+  if (!list.length) { msg.textContent = "No recent games found for that username."; coachEnd(false); return; }
+  if (CD.user.toLowerCase() !== user.toLowerCase() || CD.src !== src) CD = { user: user, src: src, games: [], puzzles: [] };
+  var depth = +$("cDepth").value, todo = [], have = 0;
+  list.forEach(function (g) {
+    var info = pgnInfo(g.pgn);
+    if (!info || info.n < 6) return;
+    if (CD.games.some(function (f) { return f.id === info.id && f.side === g.me; })) have++; else todo.push(g);
+  });
+  CPROG = { k: 0, n: Math.max(1, todo.length) };
+  var done = 0;
+  for (var k = 0; k < todo.length && !batchCancel; k++) {
+    var g = todo[k];
+    CPROG.k = k;
+    if (!setGame(g.pgn, false, true)) continue;
+    var ok = await analyseGame({ depth: depth, quiet: true, lite: true });
     if (!ok) break;
-    done++;
+    var f = gameFacts(g.me, { when: g.when, result: g.result, kind: g.kind, url: g.url });
+    if (f && f.n) {
+      storeGame(f, makePuzzles(g.me, f)); done++;
+      renderCoach(); renderProgress(); renderRepertoire(); updatePzCount();
+    }
   }
   var cancelled = batchCancel;
-  batchRunning = false; batchCancel = false;
-  $("bBatch").textContent = "Review my last 5 games";
-  msg.textContent = cancelled ? "Review stopped after " + done + " game" + (done === 1 ? "" : "s") + "." : "Done. Your coach report is below.";
-  renderCoach();
+  msg.className = "msg";
+  msg.textContent = cancelled
+    ? "Stopped after " + done + " new game" + (done === 1 ? "" : "s") + ". What you have so far is shown below, and you can continue later."
+    : (todo.length ? "Done: " + done + " new game" + (done === 1 ? "" : "s") + " analysed" : "Already up to date") + (have ? " (" + have + " already analysed before)." : ".");
+  coachEnd(true, list);
 }
 
 /* =====================================================================
@@ -1832,30 +2329,32 @@ async function batchReview(n) {
 var importGames = [];
 function saveUser(user, src) { try { localStorage.setItem("cr_user", user); localStorage.setItem("cr_src", src); } catch (e) {} }
 
-async function fetchChessCom(user) {
+async function fetchChessCom(user, n) {
+  n = n || 30;
   var u = user.toLowerCase();
   var r = await fetch("https://api.chess.com/pub/player/" + encodeURIComponent(u) + "/games/archives");
   if (r.status === 404) throw new Error("There is no chess.com player with that username.");
   if (!r.ok) throw new Error("chess.com didn\u2019t respond. Try again in a moment.");
   var arch = (await r.json()).archives || [], games = [];
-  for (var k = arch.length - 1; k >= 0 && games.length < 30 && arch.length - k <= 3; k--) {
+  for (var k = arch.length - 1; k >= 0 && games.length < n && arch.length - k <= 12; k--) {
     if (arch[k].indexOf("https://api.chess.com/") !== 0) continue;
     var rr = await fetch(arch[k]);
     if (!rr.ok) continue;
-    games = games.concat(((await rr.json()).games || []).filter(function (g) { return g.pgn; }).reverse());
+    games = games.concat(((await rr.json()).games || []).filter(function (g) { return g.pgn && (!g.rules || g.rules === "chess"); }).reverse());
   }
   var draws = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
-  return games.slice(0, 30).map(function (g) {
+  return games.slice(0, n).map(function (g) {
     var me = g.white.username.toLowerCase() === u ? "w" : "b";
     var mine = me === "w" ? g.white.result : g.black.result;
-    return { pgn: g.pgn, white: g.white.username, black: g.black.username, me: me, when: g.end_time * 1000, kind: g.time_class,
+    return { url: g.url, pgn: g.pgn, white: g.white.username, black: g.black.username, me: me, when: g.end_time * 1000, kind: g.time_class,
              result: mine === "win" ? "Won" : draws.indexOf(mine) >= 0 ? "Draw" : "Lost" };
   });
 }
 
-async function fetchLichess(user) {
+async function fetchLichess(user, n) {
+  n = n || 30;
   var r = await fetch("https://lichess.org/api/games/user/" + encodeURIComponent(user) +
-    "?max=30&pgnInJson=true&clocks=false&evals=false&opening=false", { headers: { Accept: "application/x-ndjson" } });
+    "?max=" + n + "&pgnInJson=true&clocks=true&evals=false&opening=false&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence", { headers: { Accept: "application/x-ndjson" } });
   if (r.status === 404) throw new Error("There is no Lichess player with that username.");
   if (!r.ok) throw new Error("Lichess didn\u2019t respond. Try again in a moment.");
   var lines = (await r.text()).split("\n").filter(Boolean), out = [];
@@ -1866,7 +2365,7 @@ async function fetchLichess(user) {
     var b = g.players.black.user ? g.players.black.user.name : "Anonymous";
     var me = w.toLowerCase() === user.toLowerCase() ? "w" : "b";
     var won = g.winner ? (g.winner === (me === "w" ? "white" : "black")) : null;
-    out.push({ pgn: g.pgn, white: w, black: b, me: me, when: g.createdAt, kind: g.speed,
+    out.push({ url: "https://lichess.org/" + g.id, pgn: g.pgn, white: w, black: b, me: me, when: g.createdAt, kind: g.speed,
                result: won === null ? "Draw" : won ? "Won" : "Lost" });
   });
   return out;
@@ -1895,7 +2394,7 @@ $("impList").addEventListener("click", function (e) {
   if (!b) return;
   var g = importGames[+b.dataset.i];
   if (g && setGame(g.pgn, true)) {
-    $("coachSide").value = g.me; flipped = g.me === "b"; render();
+    flipped = g.me === "b"; render();
     $("stage").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 });
@@ -1963,7 +2462,7 @@ $("graph").addEventListener("pointercancel", function () { dragging = false; });
 
 document.addEventListener("keydown", function (e) {
   var t = e.target.tagName;
-  if (t === "TEXTAREA" || t === "INPUT" || t === "SELECT") return;
+  if (t === "TEXTAREA" || t === "INPUT" || t === "SELECT" || batchRunning) return;
   if (e.key === "ArrowRight") $("bNext").click();
   if (e.key === "ArrowLeft") $("bBack").click();
 });
@@ -1989,10 +2488,20 @@ try {
 } catch (e) {}
 
 $("board").addEventListener("click", onTap);
-$("bBatch").onclick = function () { batchReview(5); };
-$("coachSide").onchange = function () { if (labelsReady) recordFacts(); };
-$("bCoachClear").onclick = function () { coachGames = []; saveCoach(); renderCoach(); $("coachMsg").textContent = "Coach history cleared."; };
-renderCoach();
+$("bCoachRun").onclick = coachRun;
+$("clockGraph").addEventListener("pointerdown", function (e) { dragging = true; this.setPointerCapture(e.pointerId); svgPick(e, this, CKW, CKP); });
+$("clockGraph").addEventListener("pointermove", function (e) { if (dragging) svgPick(e, this, CKW, CKP); });
+$("clockGraph").addEventListener("pointerup", function () { dragging = false; });
+$("clockGraph").addEventListener("pointercancel", function () { dragging = false; });
+$("bCoachClear").onclick = function () {
+  if (batchRunning) return;
+  CD = { user: CD.user, src: CD.src, games: [], puzzles: [] }; saveCD(); renderCoachAll(); $("coachMsg").textContent = "Coach data cleared.";
+};
+try {
+  $("cUser").value = CD.user || localStorage.getItem("cr_user") || "";
+  $("cSrc").value = CD.user ? CD.src : (localStorage.getItem("cr_src") || "chesscom");
+} catch (e) {}
+renderCoachAll();
 
 // A shared link carries the game after "#g="
 var shared = null;
