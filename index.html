@@ -906,10 +906,14 @@ function loadPGN(text) {
   var header = {}, clk = [];
   var noHeaders = text.replace(/\r\n?/g, "\n").replace(/\[(\w+)\s+"([^"]*)"\s*\]/g, function (_, k, v) { header[k] = v; return " "; });
   var mainOnly = stripVariations(noHeaders).replace(/;[^\n]*/g, " ");
-  // Extract clocks while keeping main-line alignment (if a comment has no %clk, note it per move later)
+  // Extract clocks into an array using dot-free placeholders so decimal seconds (e.g., Chess.com 0:02:59.9) are never mangled by the move-number regex
+  var rawClkVals = [];
   var rawBody = mainOnly.replace(/\{([^}]*)\}/g, function (_, cm) {
     var m = cm.match(/\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/);
-    if (m) return " __CLK_" + (+m[1] * 3600 + +m[2] * 60 + +m[3]) + "__ ";
+    if (m) {
+      rawClkVals.push(+m[1] * 3600 + +m[2] * 60 + +m[3]);
+      return " __CLKTOKEN_" + (rawClkVals.length - 1) + "__ ";
+    }
     return " ";
   });
   var body = rawBody
@@ -919,8 +923,9 @@ function loadPGN(text) {
   var moveTokens = [];
   for (var ti = 0; ti < tokens.length; ti++) {
     var tok = tokens[ti];
-    if (tok.indexOf("__CLK_") === 0 && tok.slice(-2) === "__") {
-      if (moveTokens.length) clk[moveTokens.length - 1] = +tok.slice(6, -2);
+    if (tok.indexOf("__CLKTOKEN_") === 0 && tok.slice(-2) === "__") {
+      var ci = +tok.slice(11, -2);
+      if (moveTokens.length && !isNaN(rawClkVals[ci])) clk[moveTokens.length - 1] = rawClkVals[ci];
     } else {
       moveTokens.push(tok);
     }
@@ -3413,6 +3418,7 @@ async function analyseBatchGame(pgn, side, meta, depth) {
     });
   }));
   if (batchCancel) return null;
+  for (var vi = 0; vi < total; vi++) if (!bEvals[vi]) return null;
 
   // 2. Re-score non-best moves where eval dropped meaningfully
   var todo = [], i;
@@ -3579,18 +3585,29 @@ async function coachRun() {
   }
   if (!list.length) { msg.textContent = "No recent games found for that username."; coachEnd(); return; }
   if (CD.user.toLowerCase() !== user.toLowerCase() || CD.src !== src) CD = { user: user, src: src, games: [], puzzles: [] };
-  var depth = +$("cDepth").value, todo = [], have = 0;
+  var depth = +$("cDepth").value, todo = [], have = 0, skipped = 0;
   list.forEach(function (g) {
     var info = pgnInfo(g.pgn);
-    if (!info || info.n < 6) return;
+    if (!info || info.n < 6) { skipped++; return; }
     if (CD.games.some(function (f) { return f.id === info.id && f.side === g.me; })) have++; else todo.push(g);
   });
+  if (!todo.length && !have && skipped > 0) {
+    msg.className = "msg err";
+    msg.textContent = "Found " + skipped + " game" + (skipped === 1 ? "" : "s") + ", but none were long enough or readable to analyse.";
+    coachEnd(); return;
+  }
   CPROG = { k: 0, n: Math.max(1, todo.length) };
   var done = 0;
   for (var k = 0; k < todo.length && !batchCancel; k++) {
     var g = todo[k];
     CPROG.k = k;
-    var out = await analyseBatchGame(g.pgn, g.me, { when: g.when, result: g.result, kind: g.kind, url: g.url }, depth);
+    var out = null;
+    try {
+      out = await analyseBatchGame(g.pgn, g.me, { when: g.when, result: g.result, kind: g.kind, url: g.url }, depth);
+    } catch (err) {
+      skipped++;
+      continue;
+    }
     if (!out) continue;
     if (out.facts && out.facts.n) {
       storeGame(out.facts, out.puzzles); done++;
@@ -3601,7 +3618,9 @@ async function coachRun() {
   msg.className = "msg";
   msg.textContent = cancelled
     ? "Stopped after " + done + " new game" + (done === 1 ? "" : "s") + ". What you have so far is shown below, and you can continue later."
-    : (todo.length ? "Done: " + done + " new game" + (done === 1 ? "" : "s") + " analysed" : "Already up to date") + (have ? " (" + have + " already analysed before)." : ".");
+    : (todo.length ? "Done: " + done + " new game" + (done === 1 ? "" : "s") + " analysed" : "Already up to date") +
+      (have ? " (" + have + " already analysed before)." : ".") +
+      (skipped ? " (" + skipped + " skipped.)" : "");
   coachEnd();
 }
 
@@ -3615,7 +3634,7 @@ function formatImportError(e, src) {
   var msg = (e && e.message) ? e.message : "";
   if (msg && msg.indexOf("Failed to fetch") < 0 && msg.indexOf("NetworkError") < 0 && msg.indexOf("Load failed") < 0) return msg;
   if (src === "chesscom") {
-    return "Chess.com blocked this direct browser request (CORS or rate limit). You can paste the PGN below instead, or switch the dropdown to Lichess.";
+    return "Chess.com blocked this direct browser request (CORS or rate limit). Try switching to Lichess, or paste a PGN on the Review tab.";
   }
   return "Couldn\u2019t reach the site. Check your connection and try again.";
 }
@@ -3625,8 +3644,8 @@ async function fetchChessCom(user, n) {
   var u = user.toLowerCase();
   var r = await fetch("https://api.chess.com/pub/player/" + encodeURIComponent(u) + "/games/archives");
   if (r.status === 404) throw new Error("There is no chess.com player with that username.");
-  if (r.status === 429) throw new Error("Chess.com is rate-limiting requests right now. Wait a minute or paste a PGN instead.");
-  if (r.status === 403) throw new Error("Chess.com denied the request from this browser. Try pasting the PGN below instead.");
+  if (r.status === 429) throw new Error("Chess.com is rate-limiting requests right now. Wait a minute or paste a PGN on the Review tab.");
+  if (r.status === 403) throw new Error("Chess.com denied the request from this browser. Try Lichess or paste a PGN on the Review tab.");
   if (!r.ok) throw new Error("Chess.com didn\u2019t respond (" + r.status + "). Try again in a moment.");
   var arch = (await r.json()).archives || [], games = [];
   for (var k = arch.length - 1; k >= 0 && games.length < n && arch.length - k <= 12; k--) {
@@ -3662,7 +3681,7 @@ async function fetchLichess(user, n) {
     out.push({ url: "https://lichess.org/" + g.id, pgn: g.pgn, white: w, black: b, me: me, when: g.createdAt, kind: g.speed,
                result: won === null ? "Draw" : won ? "Won" : "Lost" });
   });
-  return out;
+  return out.slice(0, n);
 }
 
 async function findGames() {
