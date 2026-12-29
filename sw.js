@@ -1,4 +1,4 @@
-var CACHE = "chess-review-v3";
+var CACHE = "chess-review-v4";
 var CORE = ["./", "index.html", "chess.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
             "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm"];
 
@@ -19,13 +19,15 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET" || url.origin !== location.origin) return;   // only our own files
   if (req.mode === "navigate") {                                          // the page: newest copy first, cached copy if offline
     e.respondWith(fetch(req).then(function (r) {
-      var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); return r;
+      if (r && r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
+      return r;
     }).catch(function () { return caches.match(req).then(function (m) { return m || caches.match("index.html"); }); }));
     return;
   }
   e.respondWith(caches.match(req).then(function (m) {                     // everything else: cached copy first
     return m || fetch(req).then(function (r) {
-      var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); return r;
+      if (r && r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
+      return r;
     });
   }));
 });
