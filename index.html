@@ -362,7 +362,48 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 .note { color: var(--muted); font-size: .82rem; margin-top: 10px; line-height: 1.45; }
 .note a { color: inherit; }
 
-/* Coach 30-game panel */
+/* Top navigation tabs */
+.tabbar {
+  display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.tab-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; font-size: .84rem; font-weight: 700;
+  background: transparent; color: var(--muted); border-radius: 7px; border: 0; cursor: pointer;
+}
+.tab-btn:hover:not(.active) { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tab-btn.active { background: var(--btn); color: var(--btn-text); }
+.tab-av { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; border: 1px solid rgba(255,255,255,.4); }
+.tab-dot {
+  display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--arrow);
+  animation: pulseDot 1.2s ease-in-out infinite;
+}
+.tab-dot.on { display: inline-block; }
+@keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(.8); } }
+.view-hidden { display: none !important; }
+
+/* Coach Maya avatar inside Review card */
+.coach-id { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
+.coach-mini-av {
+  width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none;
+  border: 1.5px solid var(--line);
+}
+
+/* Play vs Coach Maya active bar */
+.play-bar {
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 4px 0 6px; padding: 6px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--c-brilliant) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-brilliant) 38%, transparent);
+  font-size: .82rem; font-weight: 700;
+}
+.play-bar.on { display: flex; }
+.play-bar-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.play-bar-btns { display: flex; gap: 4px; flex: none; }
+.play-bar-btns button { flex: none; padding: 4px 8px; font-size: .76rem; border-radius: 6px; }
+
+/* Coach Maya dedicated tab */
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 700; margin-left: 8px; vertical-align: middle; }
 .chip.strength { background: var(--c-best); color: #fff; }
 .chip.weak { background: var(--c-mistake); color: #16262b; }
@@ -372,13 +413,40 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 #coachOut h3 { margin: 14px 0 4px; }
 #coachOut ul, #coachOut ol { margin: 4px 0 8px 18px; padding: 0; line-height: 1.5; font-size: .9rem; }
 #coachOut p { font-size: .9rem; line-height: 1.5; margin: 6px 0; }
-.coachpanel { margin-top: 32px; padding-top: 18px; border-top: 1.5px solid var(--line); }
+.coachpanel { margin-top: 4px; }
+.coach-hero {
+  display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 16px;
+  border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
+}
+.coach-hero-av {
+  width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none;
+  border: 2.5px solid var(--c-brilliant); box-shadow: var(--shadow);
+}
+.coach-hero-meta { min-width: 0; flex: 1; }
+.coach-hero-meta h2 { margin: 0 0 3px; font-size: 1.25rem; }
+.coach-hero-role { color: var(--c-brilliant); font-size: .8rem; font-weight: 700; margin: 0 0 4px; }
+.coach-hero-meta p.note { margin: 0; }
+.coach-card {
+  padding: 14px 16px; margin-bottom: 14px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.coach-card h3 { margin: 0 0 6px; font-size: .96rem; }
+.coach-cards-top { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
+@media (min-width: 900px) { .coach-cards-top { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; } }
+.coach-cards-top .coach-card { margin-bottom: 0; }
+.tc-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 6px; }
+.tc-pill {
+  flex: none; padding: 5px 11px; font-size: .78rem; font-weight: 700;
+  border-radius: 999px; background: transparent; color: var(--muted);
+  border: 1.5px solid var(--line); cursor: pointer;
+}
+.tc-pill:hover:not(.on) { color: var(--text); border-color: var(--text); background: var(--panel); }
+.tc-pill.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
 .cphead { font-size: 1.15rem; margin: 0 0 6px; }
-.coachgrid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
+.coachgrid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
 @media (min-width: 900px) { .coachgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; } }
-#cprog { height: 7px; border-radius: 4px; background: var(--panel); overflow: hidden; display: none; margin: 8px 0; }
+#cprog { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; display: none; margin: 8px 0; }
 #cprogfill { height: 100%; width: 0; background: var(--arrow); transition: width .3s; }
-body.busy .layout { pointer-events: none; opacity: .55; }
 .pzbw { max-width: 420px; margin-bottom: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: .84rem; margin: 4px 0 8px; }
 th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
@@ -386,6 +454,11 @@ th { color: var(--muted); font-weight: 600; }
 #progInfo button { margin-top: 6px; }
 .cpright h3 { margin: 22px 0 6px; }
 .cpright h3:first-child { margin-top: 0; }
+@media (max-width: 600px) {
+  .top { flex-wrap: wrap; gap: 8px; }
+  .coach-hero { padding: 12px; gap: 12px; }
+  .coach-hero-av { width: 56px; height: 56px; }
+}
 </style>
 </head>
 <body>
@@ -505,13 +578,21 @@ th { color: var(--muted); font-weight: 600; }
       <h1>Chess game review</h1>
       <p id="players"></p>
     </div>
+    <nav class="tabbar" role="tablist" aria-label="Main sections">
+      <button type="button" id="tabReview" class="tab-btn active" role="tab" aria-selected="true" aria-controls="viewReview">Review</button>
+      <button type="button" id="tabCoach" class="tab-btn" role="tab" aria-selected="false" aria-controls="coachPanel">
+        <img class="tab-av" src="coach-maya.jpg" alt="" width="20" height="20">
+        <span>Coach Maya</span>
+        <span id="coachTabDot" class="tab-dot" aria-hidden="true"></span>
+      </button>
+    </nav>
     <div class="top-actions">
       <button id="bTheme" class="ghost icon-btn" aria-label="Toggle dark or light theme" title="Toggle theme">&#9790;</button>
       <button id="bInstall" class="ghost small" style="display:none">Install app</button>
     </div>
   </div>
 
-  <div class="layout">
+  <div class="layout" id="viewReview" role="tabpanel" aria-labelledby="tabReview">
     <section class="left">
       <div class="board-col">
         <div id="capTop" class="cap-strip" aria-label="Top player and captured pieces"></div>
@@ -527,6 +608,16 @@ th { color: var(--muted); font-weight: 600; }
           <div id="status" aria-live="polite"></div>
         </div>
         <div id="evalline"></div>
+        <div id="playBar" class="play-bar" aria-live="polite">
+          <div class="play-bar-left">
+            <img class="tab-av" src="coach-maya.jpg" alt="Coach Maya" width="20" height="20">
+            <span id="playBarText">Playing Coach Maya</span>
+          </div>
+          <div class="play-bar-btns">
+            <button type="button" id="bPlayUndo" class="ghost">Undo</button>
+            <button type="button" id="bPlayStop" class="ghost">Stop</button>
+          </div>
+        </div>
         <p id="navNote" class="nav-note" aria-live="polite"></p>
         <div class="row">
           <button id="bStart" title="Start (Home / ↑)">Start</button>
@@ -546,20 +637,26 @@ th { color: var(--muted); font-weight: 600; }
 
     <section class="right">
       <div class="coach" id="coach" aria-live="polite">
-        <div class="coachhead" id="coachHead">Coach</div>
+        <div class="coach-id">
+          <img class="coach-mini-av" src="coach-maya.jpg" alt="Coach Maya" width="30" height="30">
+          <div class="coachhead" id="coachHead" style="margin:0">Coach Maya</div>
+        </div>
         <div id="coachBody"></div>
       </div>
       <div id="verdict" aria-live="polite"></div>
       <div id="lineBox">
         <div class="pv-head">
           <span>Engine candidate lines</span>
-          <label>Lines:
-            <select id="multiPV" aria-label="Number of engine candidate lines">
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3" selected>3</option>
-            </select>
-          </label>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" id="bPlayFromHere" class="ghost small" style="padding:3px 8px;font-size:.74rem">Play Coach Maya</button>
+            <label>Lines:
+              <select id="multiPV" aria-label="Number of engine candidate lines">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+              </select>
+            </label>
+          </div>
         </div>
         <div id="lineText"></div>
         <p id="whyBest"></p>
@@ -648,19 +745,64 @@ th { color: var(--muted); font-weight: 600; }
     </section>
   </div>
 
-  <section class="coachpanel" id="coachPanel">
-    <h2 class="cphead">Coach: your last 30 games</h2>
-    <p class="note" style="margin-top:0">Enter your username and I will analyse your last 30 games to find your strengths and weaknesses, your opening results, your progress over time, and puzzles made from your own mistakes. Everything stays on this device. Leave this page open while it runs.</p>
-    <div class="row">
-      <select id="cSrc" aria-label="Site" style="width:34%"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>
-      <input type="text" id="cUser" placeholder="Your username" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Your username">
+  <section class="coachpanel view-hidden" id="coachPanel" role="tabpanel" aria-labelledby="tabCoach">
+    <div class="coach-hero">
+      <img class="coach-hero-av" src="coach-maya.jpg" alt="Coach Maya, your chess coach" width="72" height="72">
+      <div class="coach-hero-meta">
+        <h2>Coach Maya</h2>
+        <p class="coach-hero-role">Your personal chess coach</p>
+        <p class="note">I study your recent games to spot patterns, track your progress, build custom puzzles from your own mistakes, and spar with you at your level — all privately in your browser.</p>
+      </div>
     </div>
-    <div class="row">
-      <select id="cDepth" aria-label="How carefully to analyse" style="width:46%"><option value="10" selected>Fast (about 5 to 12 minutes)</option><option value="13">Careful (slower)</option></select>
-      <button id="bCoachRun">Analyse my last 30 games</button>
+
+    <div class="coach-cards-top">
+      <div class="coach-card">
+        <h3>Analyse your last 30 games</h3>
+        <p class="note" style="margin:0 0 8px">Runs quietly in the background — feel free to keep reviewing games on the Review tab while I work.</p>
+        <div class="row">
+          <select id="cSrc" aria-label="Site" style="width:40%"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>
+          <input type="text" id="cUser" placeholder="Your username" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Your username">
+        </div>
+        <div class="row">
+          <select id="cDepth" aria-label="How carefully to analyse" style="width:48%"><option value="10" selected>Fast (~5–12 min)</option><option value="13">Careful (slower)</option></select>
+          <button id="bCoachRun">Analyse my last 30 games</button>
+        </div>
+        <div id="cprog"><div id="cprogfill"></div></div>
+        <p id="coachMsg" class="msg"></p>
+      </div>
+
+      <div class="coach-card">
+        <h3>Play vs. Coach Maya</h3>
+        <p class="note" style="margin:0 0 8px">Practise openings, endgames, or winning positions directly against me powered by Stockfish 19 lite.</p>
+        <div class="row">
+          <select id="playSide" aria-label="Your color" style="width:40%">
+            <option value="w" selected>White</option>
+            <option value="b">Black</option>
+            <option value="r">Random</option>
+          </select>
+          <select id="playLevel" aria-label="Coach strength" style="width:60%">
+            <option value="0">Beginner (Skill 0)</option>
+            <option value="4">Casual (Skill 4)</option>
+            <option value="9" selected>Club (Skill 9)</option>
+            <option value="14">Strong (Skill 14)</option>
+            <option value="20">Full strength</option>
+          </select>
+        </div>
+        <div class="row">
+          <button type="button" id="bPlayNew">Start new game</button>
+          <button type="button" id="bPlayCurrent" class="ghost">From board position</button>
+        </div>
+      </div>
     </div>
-    <div id="cprog"><div id="cprogfill"></div></div>
-    <p id="coachMsg" class="msg"></p>
+
+    <div class="tc-pills" id="tcFilter" role="group" aria-label="Filter Coach data by time control">
+      <button type="button" class="tc-pill on" data-tc="all">All</button>
+      <button type="button" class="tc-pill" data-tc="bullet">Bullet</button>
+      <button type="button" class="tc-pill" data-tc="blitz">Blitz</button>
+      <button type="button" class="tc-pill" data-tc="rapid">Rapid</button>
+      <button type="button" class="tc-pill" data-tc="classical">Classical</button>
+    </div>
+
     <div class="coachgrid">
       <div class="cpleft"><div id="coachOut"></div></div>
       <div class="cpright">
@@ -684,7 +826,7 @@ th { color: var(--muted); font-weight: 600; }
         </div>
       </div>
     </div>
-    <div class="row" style="margin-top:12px"><button id="bCoachClear" class="ghost small">Clear coach data</button></div>
+    <div class="row" style="margin-top:14px"><button id="bCoachClear" class="ghost small">Clear coach data</button></div>
   </section>
 </main>
 
@@ -814,6 +956,7 @@ function setGame(text, auto, quiet, extraClocks) {
     if (!quiet) { msg.className = "msg err"; msg.textContent = lastError || "Couldn\u2019t read that game."; }
     return false;
   }
+  if (typeof playMode !== "undefined" && playMode) playMode = null;
   stopAutoplay();
   stopAnalysis(true);
   closePromo();
@@ -1007,23 +1150,44 @@ function renderMaterial(pos) {
 }
 
 function render() {
-  var pos = vari ? vari.g : new Chess(fens[ply]);
-  var vh = vari ? vari.g.history({ verbose: true }) : null;
-  var last = vari ? (vh.length ? vh[vh.length - 1] : null) : (ply > 0 ? moves[ply - 1] : null);
+  var isPlay = (typeof playMode !== "undefined" && !!playMode);
+  var pos = isPlay ? playMode.g : (vari ? vari.g : new Chess(fens[ply]));
+  var vh = isPlay ? playMode.g.history({ verbose: true }) : (vari ? vari.g.history({ verbose: true }) : null);
+  var last = (isPlay || vari) ? (vh.length ? vh[vh.length - 1] : null) : (ply > 0 ? moves[ply - 1] : null);
   var chk = pos.in_check() ? kingSquare(pos, pos.turn()) : null;
   var badge = null;
-  if (vari && vari.judge) badge = vari.judge.kind;
-  else if (!vari && ply > 0 && labelsReady) { var bc = classify(ply); if (bc) badge = bc.kind; }
+  if (!isPlay) {
+    if (vari && vari.judge) badge = vari.judge.kind;
+    else if (!vari && ply > 0 && labelsReady) { var bc = classify(ply); if (bc) badge = bc.kind; }
+  }
   updateBoardDOM($("board"), pos, flipped, last, chk, pick.sq, pick.targets, badge);
   renderMaterial(pos);
 
+  var pBar = $("playBar");
+  if (pBar) {
+    pBar.classList.toggle("on", isPlay);
+    if (isPlay) {
+      var turnTxt = playMode.g.in_checkmate() ? "Checkmate!"
+        : playMode.g.in_stalemate() ? "Stalemate"
+        : playMode.g.in_draw() ? "Draw"
+        : playMode.thinking ? "Coach Maya is thinking\u2026"
+        : (playMode.g.turn() === playMode.userColor ? "Your turn" : "Coach Maya\u2019s turn");
+      $("playBarText").textContent = "Coach Maya (" + playMode.label + ") \u00b7 " + turnTxt;
+      $("bPlayUndo").disabled = playMode.thinking || !playMode.g.history().length;
+    }
+  }
+
   var text;
-  if (vari) text = "Exploring a line \u00b7 " + (pos.turn() === "w" ? "White" : "Black") + " to move" + (pos.in_checkmate() ? " \u00b7 Checkmate" : pos.in_stalemate() ? " \u00b7 Stalemate" : "");
+  if (isPlay) text = "Playing Coach Maya \u00b7 " + (pos.turn() === "w" ? "White" : "Black") + " to move" + (pos.in_checkmate() ? " \u00b7 Checkmate" : pos.in_draw() ? " \u00b7 Draw" : "");
+  else if (vari) text = "Exploring a line \u00b7 " + (pos.turn() === "w" ? "White" : "Black") + " to move" + (pos.in_checkmate() ? " \u00b7 Checkmate" : pos.in_stalemate() ? " \u00b7 Stalemate" : "");
   else if (ply === 0) text = "Start position";
   else text = "Move " + ply + " of " + moves.length + ": " + numSan(ply, last) + (ply === moves.length && pos.in_checkmate() ? " \u00b7 Checkmate" : "");
   $("status").textContent = text;
 
-  if (vari) {
+  if (isPlay) {
+    $("bStart").textContent = "Start";
+    $("bStart").disabled = $("bBack").disabled = $("bNext").disabled = $("bEnd").disabled = $("bPlay").disabled = true;
+  } else if (vari) {
     $("bStart").textContent = "Exit";
     $("bStart").disabled = $("bBack").disabled = false;
     $("bNext").disabled = $("bEnd").disabled = !vari.redo.length;
@@ -1110,7 +1274,7 @@ function makeWorker(kind) {
 }
 
 function spawn(kind, onReady, onFail) {
-  var rec = { w: null, busy: false, ready: false, cb: null, job: null, gen: -1, mpv: 1 }, settled = false, timer;
+  var rec = { w: null, busy: false, ready: false, cb: null, job: null, gen: -1, mpv: 1, skill: 20 }, settled = false, timer;
   function fail() {
     if (settled) return;
     settled = true; clearTimeout(timer);
@@ -1186,15 +1350,22 @@ function idleWorker() {
 }
 
 var ENGINE_CACHE = {};
-function engineRun(fen, depth, only, prio, mpv) {
+function engineRun(fen, depth, only, prio, mpv, opts) {
+  opts = opts || {};
   var m = only ? 1 : Math.max(1, Math.min(3, mpv || 1));
-  var key = POOL.kind + "|m" + m + "|" + (only || "") + "|" + fen;
-  var hit = ENGINE_CACHE[key];
-  if (hit && hit.depth >= depth) return Promise.resolve(hit);
+  var skill = (opts.skill !== undefined) ? opts.skill : 20;
+  var key = POOL.kind + "|m" + m + "|s" + skill + "|" + (only || "") + "|" + fen;
+  if (!opts.movetime) {
+    var hit = ENGINE_CACHE[key];
+    if (hit && hit.depth >= depth) return Promise.resolve(hit);
+  }
   return new Promise(function (resolve) {
-    var job = { fen: fen, depth: depth, only: only || null, mpv: m, epoch: POOL.epoch, gen: gameGen,
+    var job = { fen: fen, depth: depth, only: only || null, mpv: m, skill: skill,
+                movetime: opts.movetime || 0, tag: opts.tag || "main",
+                epoch: opts.tag === "batch" ? (POOL.batchEpoch || 0) : POOL.epoch,
+                gen: opts.gen !== undefined ? opts.gen : gameGen,
                 resolve: function (r) {
-                  if (r) {
+                  if (r && !opts.movetime) {
                     var prev = ENGINE_CACHE[key];
                     if (!prev || depth >= prev.depth) { r.depth = depth; ENGINE_CACHE[key] = r; }
                   }
@@ -1204,12 +1375,16 @@ function engineRun(fen, depth, only, prio, mpv) {
     dispatch();
   });
 }
+function enginePlayMove(fen, skill, movetimeMs) {
+  return engineRun(fen, 16, null, true, 1, { skill: skill, movetime: movetimeMs || 450, tag: "main" });
+}
 
 function dispatch() {
   var rec;
   while (POOL.queue.length && (rec = idleWorker())) {
     var job = POOL.queue.shift();
-    if (job.epoch !== POOL.epoch) { job.resolve(null); continue; }
+    var curEpoch = job.tag === "batch" ? (POOL.batchEpoch || 0) : POOL.epoch;
+    if (job.epoch !== curEpoch) { job.resolve(null); continue; }
     runJob(rec, job);
   }
 }
@@ -1220,15 +1395,19 @@ function runJob(rec, job) {
   var needReset = rec.gen !== job.gen;
   var wantMpv = job.mpv || 1;
   var needMpv = rec.mpv !== wantMpv;
+  var wantSkill = (job.skill !== undefined) ? job.skill : 20;
+  var needSkill = rec.skill !== wantSkill;
+  function alive() { return job.epoch === (job.tag === "batch" ? (POOL.batchEpoch || 0) : POOL.epoch); }
   function finish(result) { rec.cb = null; rec.busy = false; rec.job = null; job.resolve(result); dispatch(); }
   rec.cb = function (line) {
     if (!started) {
       if (line !== "readyok") return;
-      if (job.epoch !== POOL.epoch) { finish(null); return; }
+      if (!alive()) { finish(null); return; }
       started = true;
       rec.gen = job.gen;
       rec.w.postMessage("position fen " + job.fen);
-      rec.w.postMessage("go depth " + job.depth + (job.only ? " searchmoves " + job.only : ""));
+      var goCmd = job.movetime ? ("go movetime " + job.movetime) : ("go depth " + job.depth);
+      rec.w.postMessage(goCmd + (job.only ? " searchmoves " + job.only : ""));
       return;
     }
     if (line.indexOf("info") === 0) {
@@ -1251,9 +1430,10 @@ function runJob(rec, job) {
       var bm = line.split(" ")[1];
       var cleanLines = lines.filter(Boolean).slice(0, wantMpv);
       if (!cleanLines.length && score) cleanLines = [{ score: score, pv: pv, best: bm || null }];
-      finish(job.epoch === POOL.epoch ? { score: score, best: bm, pv: pv, lines: cleanLines } : null);
+      finish(alive() ? { score: score, best: bm, pv: pv, lines: cleanLines } : null);
     }
   };
+  if (needSkill) { rec.skill = wantSkill; rec.w.postMessage("setoption name Skill Level value " + wantSkill); }
   if (needMpv) { rec.mpv = wantMpv; rec.w.postMessage("setoption name MultiPV value " + wantMpv); }
   if (needReset) rec.w.postMessage("ucinewgame");   // reuse hash within the same game for speed; reset between games
   rec.w.postMessage("isready");
@@ -1261,9 +1441,21 @@ function runJob(rec, job) {
 
 function cancelEngine() {
   POOL.epoch++;
-  POOL.queue.forEach(function (j) { j.resolve(null); });
-  POOL.queue = [];
-  POOL.workers.forEach(function (r) { if (r.busy && r.w) r.w.postMessage("stop"); });
+  var keep = [];
+  POOL.queue.forEach(function (j) {
+    if (j.tag === "batch") keep.push(j); else j.resolve(null);
+  });
+  POOL.queue = keep;
+  POOL.workers.forEach(function (r) { if (r.busy && r.job && r.job.tag !== "batch" && r.w) r.w.postMessage("stop"); });
+}
+function cancelBatchEngine() {
+  POOL.batchEpoch = (POOL.batchEpoch || 0) + 1;
+  var keep = [];
+  POOL.queue.forEach(function (j) {
+    if (j.tag === "batch") j.resolve(null); else keep.push(j);
+  });
+  POOL.queue = keep;
+  POOL.workers.forEach(function (r) { if (r.busy && r.job && r.job.tag === "batch" && r.w) r.w.postMessage("stop"); });
 }
 
 /* =====================================================================
@@ -1290,8 +1482,6 @@ function requestAnalysis() {
 }
 
 function stopAnalysis(silent) {
-  if (!silent && batchRunning) batchCancel = true;
-  QUIET = false;
   runId++;
   cancelEngine();
   var was = analysing;
@@ -1554,26 +1744,39 @@ var OPENINGS = [
 ];
 
 function normSan(s) { return s.replace(/[+#?!]/g, ""); }
+function fenBookKey(fen) { return fen.split(" ").slice(0, 4).join(" "); }
+var BOOK = null, BOOK_FEN = null;
 function buildBook() {
-  var map = {};
+  var map = {}, fmap = {};
   OPENINGS.forEach(function (o) {
     var parts = o[1].split("|");
     var head = parts[0].trim().split(/\s+/).filter(Boolean);
     var tail = parts.length > 1 ? parts[1].trim().split(/\s+/).filter(Boolean) : [];
     var all = head.concat(tail).map(normSan);
+    var g = new Chess();
     for (var k = 1; k <= all.length; k++) {
       var key = all.slice(0, k).join(" ");
       if (k > head.length || !map[key]) map[key] = o[0];
+      var mv = g.move(all[k - 1], { sloppy: true });
+      if (mv) {
+        var fk = fenBookKey(g.fen());
+        if (k > head.length || !fmap[fk]) fmap[fk] = o[0];
+      }
     }
   });
+  BOOK = map;
+  BOOK_FEN = fmap;
   return map;
 }
-var BOOK = null;
+function bookNameFor(fen0, mvs, fensArr, i) {
+  if (!BOOK || !BOOK_FEN) buildBook();
+  if (i > 24 || fen0 !== START_FEN || !mvs.length || i < 1) return null;
+  var key = mvs.slice(0, i).map(function (m) { return normSan(m.san); }).join(" ");
+  if (BOOK[key]) return BOOK[key];
+  return (fensArr && fensArr[i]) ? (BOOK_FEN[fenBookKey(fensArr[i])] || null) : null;
+}
 function bookName(i) {
-  if (!BOOK) BOOK = buildBook();
-  if (i > 24 || fens[0] !== START_FEN) return null;
-  var key = moves.slice(0, i).map(function (m) { return normSan(m.san); }).join(" ");
-  return BOOK[key] || null;
+  return bookNameFor(fens[0], moves, fens, i);
 }
 
 var PIECE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -1832,6 +2035,86 @@ function phaseOf(fen) {
   return nonPawnMaterial(fen) <= 24 ? "endgame" : "middlegame";
 }
 
+// Fast ray-based tactical motif detector: pins, discovered checks, back-rank threats
+function sqToRC(sq) { return { r: 8 - (+sq[1]), c: FILES.indexOf(sq[0]) }; }
+function rcToSq(r, c) { return (r >= 0 && r < 8 && c >= 0 && c < 8) ? FILES[c] + (8 - r) : null; }
+function createsPin(gAfter, moverSq, color) {
+  var opp = color === "w" ? "b" : "w";
+  var b = gAfter.board(), p = gAfter.get(moverSq);
+  if (!p || (p.type !== "b" && p.type !== "r" && p.type !== "q")) return null;
+  var dirs = [];
+  if (p.type === "r" || p.type === "q") dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+  if (p.type === "b" || p.type === "q") dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+  var start = sqToRC(moverSq);
+  for (var i = 0; i < dirs.length; i++) {
+    var dr = dirs[i][0], dc = dirs[i][1], r = start.r + dr, c = start.c + dc, shield = null;
+    while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+      var cell = b[r][c];
+      if (cell) {
+        if (!shield) {
+          if (cell.color === opp && cell.type !== "k") shield = { type: cell.type, sq: rcToSq(r, c) };
+          else break;
+        } else {
+          if (cell.color === opp && cell.type === "k") return shield;
+          break;
+        }
+      }
+      r += dr; c += dc;
+    }
+  }
+  return null;
+}
+function isDiscoveredCheck(gAfter, moverSq, color) {
+  var opp = color === "w" ? "b" : "w";
+  var kSq = kingSquare(gAfter, opp);
+  if (!kSq) return false;
+  var kr = sqToRC(kSq), b = gAfter.board();
+  var rays = [[1,0,["r","q"]],[-1,0,["r","q"]],[0,1,["r","q"]],[0,-1,["r","q"]],
+              [1,1,["b","q"]],[1,-1,["b","q"]],[-1,1,["b","q"]],[-1,-1,["b","q"]]];
+  for (var i = 0; i < rays.length; i++) {
+    var dr = rays[i][0], dc = rays[i][1], okTypes = rays[i][2];
+    var r = kr.r + dr, c = kr.c + dc;
+    while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+      var cell = b[r][c];
+      if (cell) {
+        var sq = rcToSq(r, c);
+        if (cell.color === color && okTypes.indexOf(cell.type) !== -1 && sq !== moverSq) return true;
+        break;
+      }
+      r += dr; c += dc;
+    }
+  }
+  return false;
+}
+function isBackRankThreat(gAfter, pm, color) {
+  if (pm.piece !== "r" && pm.piece !== "q") return false;
+  var backRank = color === "w" ? "8" : "1";
+  if (pm.to[1] !== backRank) return false;
+  var opp = color === "w" ? "b" : "w", kSq = kingSquare(gAfter, opp);
+  if (!kSq || kSq[1] !== backRank) return false;
+  var kr = sqToRC(kSq), forward = opp === "b" ? 1 : -1, b = gAfter.board();
+  var blocked = 0, spots = 0;
+  for (var dc = -1; dc <= 1; dc++) {
+    var c = kr.c + dc, r = kr.r + forward;
+    if (c < 0 || c > 7 || r < 0 || r > 7) continue;
+    spots++;
+    if (b[r][c] && b[r][c].color === opp && b[r][c].type === "p") blocked++;
+  }
+  return spots > 0 && blocked >= Math.min(2, spots);
+}
+function detectMotif(fen, mv) {
+  try {
+    var g = new Chess(fen), pm = g.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
+    if (!pm) return null;
+    if (/#/.test(pm.san)) return "mate";
+    if (/\+/.test(pm.san) && isDiscoveredCheck(g, pm.to, pm.color)) return "discovered";
+    if (isBackRankThreat(g, pm, pm.color)) return "backrank";
+    var pin = createsPin(g, pm.to, pm.color);
+    if (pin && VAL[pin.type] >= 1) return "pin";
+    return null;
+  } catch (e) { return null; }
+}
+
 // What a move is trying to do, in plain words: up to three ideas, most important first.
 function ideasFor(fen, mv, opts) {
   opts = opts || {};
@@ -1844,7 +2127,13 @@ function ideasFor(fen, mv, opts) {
 
   if (/#/.test(pm.san)) add(10, "It delivers checkmate.");
   else if (opts.mate) add(9, "It starts a forced checkmate in " + opts.mate + (opts.mate === 1 ? " move." : " moves."));
-  if (/\+/.test(pm.san)) add(5, "It gives check, forcing a reply.");
+  if (/\+/.test(pm.san)) {
+    if (isDiscoveredCheck(g, pm.to, color)) add(8, "It unleashes a discovered check, forcing a reply while attacking elsewhere.");
+    else add(5, "It gives check, forcing a reply.");
+  }
+  var pin = createsPin(g, pm.to, color);
+  if (pin) add(7, "It pins the " + PN[pin.type] + " on " + pin.sq + " to the enemy king, so it cannot move away.");
+  if (isBackRankThreat(g, pm, color)) add(7, "It invades the back rank against a boxed-in king.");
 
   if (pm.captured) {
     var recap = g.moves({ verbose: true }).some(function (r) { return r.to === pm.to && r.captured; });
@@ -2001,8 +2290,20 @@ function coachHTML(ctx, c) {
 
 // The coach box above the board
 function showCoach() {
-  var box = $("coach"), head = $("coachHead"), body = $("coachBody"), ctx = null, c = null, title = "Coach";
+  var box = $("coach"), head = $("coachHead"), body = $("coachBody"), ctx = null, c = null, title = "Coach Maya";
   if (!moves.length) { box.dataset.k = ""; body.textContent = ""; return; }
+  if (typeof playMode !== "undefined" && playMode) {
+    box.dataset.k = "";
+    head.textContent = "Coach Maya \u00b7 " + playMode.label;
+    var myTurn = playMode.g.turn() === playMode.userColor;
+    var msg = playMode.g.in_checkmate() ? "Checkmate! Great game \u2014 tap Stop to review it."
+      : playMode.g.in_draw() ? "Draw! Good fight \u2014 tap Stop to review it."
+      : playMode.thinking ? "Hmm, let me think about my reply\u2026"
+      : myTurn ? "Your turn! Drag or tap a piece to play your move."
+      : "I\u2019ll reply in a moment.";
+    body.innerHTML = "<p>" + msg + "</p>";
+    return;
+  }
   if (vari) {
     var j = vari.judge;
     if (!vari.g.history().length) {
@@ -2016,8 +2317,8 @@ function showCoach() {
     title = "Your move: " + j.mv.san;
   } else if (ply === 0) {
     box.dataset.k = "";
-    head.textContent = "Coach";
-    body.innerHTML = "<p>This is the starting position. Step through the game and I\u2019ll explain the idea behind each move: what it develops, attacks or defends, and what the plan is. You can also drag or tap pieces on the board to try your own moves.</p>";
+    head.textContent = "Coach Maya";
+    body.innerHTML = "<p>Hi, I\u2019m Maya! Step through the game and I\u2019ll explain the idea behind each move: what it develops, attacks or defends, and what the plan is. You can also drag or tap pieces to explore, or switch to the <b>Coach Maya</b> tab for 30-game reports and puzzles.</p>";
     return;
   } else {
     var m = moves[ply - 1], ck = checked[ply];
@@ -2136,6 +2437,19 @@ function fmtShort(e) {
 }
 
 function showEval() {
+  if (typeof playMode !== "undefined" && playMode) {
+    showCoach();
+    $("verdict").style.display = "none";
+    $("arrow").innerHTML = "";
+    $("fill").style.height = "50%";
+    $("barScore").textContent = "";
+    $("evalline").textContent = "Playing vs. Coach Maya (" + playMode.label + ")";
+    $("lineText").textContent = "Engine lines are hidden during your match. Tap Stop anytime to review this game!";
+    $("whyBest").textContent = "";
+    $("bTry").style.display = "none";
+    $("bBackGame").style.display = "none";
+    return;
+  }
   var fen = vari ? vari.g.fen() : fens[ply];
   var e = vari ? vari.ev : evals[ply], fill = $("fill"), line = $("evalline"), bs = $("barScore");
   showVerdict();
@@ -2372,13 +2686,21 @@ function attachBoardInput(boardEl, getState, onSelect, onMove, onRedraw) {
 
 function playUserMove(from, to, promo) {
   stopAutoplay();
-  var pos = vari ? vari.g : new Chess(fens[ply]);
+  var isPlay = (typeof playMode !== "undefined" && !!playMode);
+  var pos = isPlay ? playMode.g : (vari ? vari.g : new Chess(fens[ply]));
+  if (isPlay && (playMode.thinking || pos.turn() !== playMode.userColor || pos.game_over())) return;
   if (!promo && isPromotionMove(pos, from, to)) {
     askPromotion($("boardWrap"), pos.turn(), function (p) { playUserMove(from, to, p); });
     return;
   }
   clearPick();
   var pr = promo || "q";
+  if (isPlay) {
+    if (!playMode.g.move({ from: from, to: to, promotion: pr })) { render(); return; }
+    render();
+    if (!playMode.g.game_over()) coachReplyMove();
+    return;
+  }
   if (!vari) {
     var g = new Chess(fens[ply]), mv = g.move({ from: from, to: to, promotion: pr });
     if (!mv) { render(); return; }
@@ -2538,7 +2860,18 @@ function saveCD() {
     if (m) { m.className = "msg err"; m.textContent = "Browser storage is full, so the latest coach data could not be saved."; }
   }
 }
-function recent() { return CD.games.slice().sort(function (a, b) { return a.when - b.when; }).slice(-30); }
+var coachTC = "all";
+function recent() {
+  var arr = CD.games.slice().sort(function (a, b) { return a.when - b.when; });
+  if (coachTC !== "all") {
+    arr = arr.filter(function (g) {
+      var k = String(g.kind || "").toLowerCase();
+      if (coachTC === "bullet") return k === "bullet" || k === "ultrabullet";
+      return k === coachTC;
+    });
+  }
+  return arr.slice(-30);
+}
 function hashStr(s) {
   var h = 5381;
   for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -2643,6 +2976,19 @@ function gameFacts(side, meta) {
 }
 
 // Positions where the player went wrong become puzzles
+function puzzleThemeFor(fenBefore, fenAfter, bestUci, mate, gain, hung) {
+  if (mate) return "There is a forced checkmate.";
+  var bm = moveObj(fenBefore, bestUci);
+  if (bm) {
+    var motif = detectMotif(fenBefore, bm);
+    if (motif === "discovered") return "Look for a discovered check or double attack.";
+    if (motif === "backrank") return "Watch the enemy back rank \u2014 their king is boxed in.";
+    if (motif === "pin") return "Look for a pin against the enemy king.";
+  }
+  if (gain >= 2) return "Look for a way to win material.";
+  if (hung) return "Check what your move leaves undefended, and what the opponent threatens.";
+  return "Look for the strongest active move.";
+}
 function makePuzzles(side, f) {
   var out = [], opp = side === "w" ? "b" : "w";
   for (var i = 1; i <= moves.length; i++) {
@@ -2656,7 +3002,7 @@ function makePuzzles(side, f) {
     out.push({ id: gameId + ":" + i, gameId: gameId, fen: fens[i - 1], side: side, bestUci: c.bestUci, bestSan: c.bestSan,
       playedSan: moves[i - 1].san, loss: Math.round(c.loss), pB: c.pB, mate: mate, moveNo: moveNum(i), opp: f.opp, when: f.when,
       line: lineText(fens[i - 1], bestE && bestE.pv, 4),
-      theme: mate ? "There is a forced checkmate." : gain >= 2 ? "Look for a way to win material." : hung ? "Check what your move leaves undefended, and what the opponent threatens." : "Look for the strongest active move.",
+      theme: puzzleThemeFor(fens[i - 1], fens[i], c.bestUci, mate, gain, hung),
       solved: false, attempts: 0 });
   }
   out.sort(function (a, b) { return b.loss - a.loss; });
@@ -2892,7 +3238,7 @@ $("progInfo").addEventListener("click", function (e) {
   if (i === undefined) return;
   var f = recent()[+i];
   if (!f || batchRunning) return;
-  if (setGame(f.pgn, true, false, f.clk || null)) { flipped = f.side === "b"; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (setGame(f.pgn, true, false, f.clk || null)) { flipped = f.side === "b"; if (typeof switchTab === "function") switchTab("review"); render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
 });
 
 /* ----- opening repertoire ----- */
@@ -3035,22 +3381,192 @@ $("pzNext").onclick = function () {
 
 function renderCoachAll() { renderCoach(); renderProgress(); renderRepertoire(); pzRefresh(); }
 
-/* ----- the 30-game run ----- */
-function coachEnd(restore, list) {
-  batchRunning = false; batchCancel = false; QUIET = false;
-  document.body.classList.remove("busy");
+/* ----- the 30-game run (non-blocking, isolated from the Review viewer) ----- */
+function coachEnd() {
+  batchRunning = false; batchCancel = false;
+  var dot = $("coachTabDot");
+  if (dot) dot.classList.remove("on");
   $("bCoachRun").textContent = "Analyse my last 30 games";
   $("cprog").style.display = "none"; $("cprogfill").style.width = "0";
-  if (restore && list && list.length) setGame(list[0].pgn, false);
   renderCoachAll();
 }
+
+async function analyseBatchGame(pgn, side, meta, depth) {
+  var res = loadPGN(pgn);
+  if (!res || res.moves.length < 6) return null;
+  var bMoves = res.moves, bFens = res.fens, bClocks = res.clocks, bEvals = [], bChecked = {}, bSwing = {};
+  var bNames = { w: res.header.White || "White", b: res.header.Black || "Black" };
+  var bElos = { w: res.header.WhiteElo || "", b: res.header.BlackElo || "" };
+  var bRes = res.header.Result || "*";
+  var bPgn = minimalFrom(bNames.w, bNames.b, bElos.w, bElos.b, bRes, bFens[0], bMoves);
+  var bId = hashStr(bPgn), bGen = 100000 + Math.floor(Math.random() * 900000);
+  var total = bFens.length, doneA = 0;
+
+  // 1. Score all positions on background batch tag
+  await Promise.all(bFens.map(function (fen, idx) {
+    var pos = new Chess(fen);
+    if (pos.game_over()) { bEvals[idx] = terminalEval(pos); doneA++; return null; }
+    return engineRun(fen, depth, null, false, 1, { tag: "batch", gen: bGen }).then(function (r) {
+      if (!r || batchCancel) return;
+      bEvals[idx] = toWhite(fen, r.score, r.best, depth, r.pv);
+      doneA++; cprog("Analysing positions", doneA, total);
+    });
+  }));
+  if (batchCancel) return null;
+
+  // 2. Re-score non-best moves where eval dropped meaningfully
+  var todo = [], i;
+  for (i = 1; i <= bMoves.length; i++) {
+    var bE = bEvals[i - 1], aE = bEvals[i];
+    if (!bE || !aE || !bE.best || uciOf(bMoves[i - 1]) === bE.best) continue;
+    var clr = bMoves[i - 1].color;
+    var drop = chanceFor(clr, bE) - chanceFor(clr, aE);
+    if (drop >= 2 || bE.mate !== null || aE.mate !== null || drop <= -0.5) todo.push(i);
+  }
+  if (todo.length) {
+    var doneB = 0;
+    await Promise.all(todo.map(function (k) {
+      var pf = bFens[k - 1];
+      return engineRun(pf, depth, uciOf(bMoves[k - 1]), false, 1, { tag: "batch", gen: bGen }).then(function (r) {
+        if (!r || batchCancel) return;
+        bChecked[k] = { best: bEvals[k - 1], played: toWhite(pf, r.score, r.best, depth, r.pv) };
+        doneB++; cprog("Checking each move", doneB, todo.length);
+      });
+    }));
+    if (batchCancel) return null;
+  }
+
+  function bSacSwing(idx) {
+    if (bSwing[idx] !== undefined) return bSwing[idx];
+    var after = bEvals[idx], mv = bMoves[idx - 1], val = null;
+    if (after && after.pv && after.pv.length >= 2) {
+      var sim = simulate(bFens[idx], after.pv, 4);
+      if (sim.moves.length >= 2) val = balance(sim.fen, mv.color) - balance(bFens[idx - 1], mv.color);
+    }
+    bSwing[idx] = val; return val;
+  }
+  function bClassify(idx) {
+    var before = bEvals[idx - 1], after = bEvals[idx], mv = bMoves[idx - 1];
+    if (!before || !after) return null;
+    var ck = bChecked[idx], be = ck ? ck.best : before, pe = ck ? ck.played : after;
+    var c = judge(mv.color, be, pe, uciOf(mv) === be.best);
+    var bk = bookNameFor(bFens[0], bMoves, bFens, idx);
+    if (bk && c.loss < 15) { c.kind = "book"; c.loss = 0; c.book = bk; }
+    else if (c.loss < 2 && c.pB <= 93 && c.pA >= 40) {
+      var sw = bSacSwing(idx);
+      if (sw !== null && sw <= -3) c.kind = "brilliant";
+    }
+    c.acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * c.loss) - 3.1669));
+    return c;
+  }
+
+  // 3. Deeper confirmation on blunders/mistakes
+  var flagged = [];
+  for (i = 1; i <= bMoves.length; i++) {
+    var fc = bClassify(i);
+    if (fc && (fc.kind === "mistake" || fc.kind === "blunder")) flagged.push(i);
+  }
+  var deep = Math.min(depth + 3, POOL.kind === "sf19" ? 19 : 13);
+  if (flagged.length && deep > depth) {
+    var doneC = 0;
+    await Promise.all(flagged.map(function (k) {
+      var pf = bFens[k - 1];
+      return Promise.all([
+        engineRun(pf, deep, null, false, 1, { tag: "batch", gen: bGen }),
+        engineRun(pf, deep, uciOf(bMoves[k - 1]), false, 1, { tag: "batch", gen: bGen })
+      ]).then(function (rs) {
+        if (!rs[0] || !rs[1] || batchCancel) return;
+        bChecked[k] = { best: toWhite(pf, rs[0].score, rs[0].best, deep, rs[0].pv), played: toWhite(pf, rs[1].score, rs[1].best, deep, rs[1].pv) };
+        doneC++; cprog("Double-checking errors", doneC, flagged.length);
+      });
+    }));
+    if (batchCancel) return null;
+  }
+
+  // Compute gameFacts & puzzles purely from local batch data
+  var f = { id: bId, side: side, name: bNames[side], opp: bNames[side === "w" ? "b" : "w"], when: meta.when || Date.now(),
+    result: meta.result || "?", kind: meta.kind || "", url: meta.url || "", pgn: bPgn,
+    clk: bClocks ? bClocks.map(function (v) { return typeof v === "number" ? Math.round(v) : null; }) : null,
+    n: 0, sumAcc: 0, accuracy: 0,
+    phase: { opening: { n: 0, a: 0 }, middlegame: { n: 0, a: 0 }, endgame: { n: 0, a: 0 } },
+    blunders: 0, mistakes: 0, inaccuracies: 0, hung: 0, missed: 0, worseN: 0, worseA: 0, winN: 0, winA: 0, blown: 0,
+    book: 0, brilliant: 0, hasClock: !!bClocks, timed: 0, fast: 0, fastBad: 0, lowTimeN: 0, lowTimeBad: 0 };
+  var list = [], pz = [], opp = side === "w" ? "b" : "w";
+  var inc = 0;
+  if (res.header.TimeControl) { var tcm = String(res.header.TimeControl).match(/\+(\d+(?:\.\d+)?)/); if (tcm) inc = +tcm[1]; }
+  for (i = 1; i <= bMoves.length; i++) {
+    if (bMoves[i - 1].color !== side) continue;
+    var c = bClassify(i);
+    if (!c) return null;
+    var bad = c.kind === "blunder" || c.kind === "mistake";
+    f.n++; f.sumAcc += c.acc; list.push({ i: i, a: c.acc });
+    var ph = f.phase[phaseOf(bFens[i - 1])]; ph.n++; ph.a += c.acc;
+    if (c.kind === "blunder") f.blunders++;
+    else if (c.kind === "mistake") f.mistakes++;
+    else if (c.kind === "inaccuracy") f.inaccuracies++;
+    else if (c.kind === "book") f.book++;
+    else if (c.kind === "brilliant") f.brilliant++;
+    if (c.pB < 40) { f.worseN++; f.worseA += c.acc; }
+    if (c.pB > 70) { f.winN++; f.winA += c.acc; if (c.pA < c.pB - 15) f.blown++; }
+    var afterE = bEvals[i];
+    var mLoss = (afterE && afterE.pv) ? Math.max(0, balance(bFens[i], side) - balance(simulate(bFens[i], afterE.pv, 4).fen, side)) : 0;
+    var bestE = bChecked[i] ? bChecked[i].best : bEvals[i - 1];
+    var mGain = (bestE && bestE.pv) ? ((balance(simulate(bFens[i - 1], bestE.pv, 4).fen, side) - balance(bFens[i - 1], side)) - (balance(bFens[i], side) - balance(bFens[i - 1], side))) : 0;
+    if (bad && mLoss >= 3) f.hung++;
+    else if (c.kind !== "book" && !c.isBest && mGain >= 2) f.missed++;
+    if (bClocks) {
+      var rem = bClocks[i - 1], prev = i >= 3 ? bClocks[i - 3] : null;
+      if (typeof prev === "number" && typeof rem === "number" && c.kind !== "book") {
+        f.timed++;
+        if (Math.max(0, prev - rem + inc) < 2) { f.fast++; if (bad) f.fastBad++; }
+      }
+      if (typeof rem === "number" && rem < 30) { f.lowTimeN++; if (bad) f.lowTimeBad++; }
+    }
+    if ((c.kind === "mistake" || c.kind === "blunder") && c.loss >= 12 && c.bestUci) {
+      var mate = mateIn(bestE, side), simB = bestE && bestE.pv ? simulate(bFens[i - 1], bestE.pv, 4) : { fen: bFens[i - 1] };
+      var gain = balance(simB.fen, side) - balance(bFens[i - 1], side);
+      var hung = threatsBy(bFens[i], opp).some(function (th) { return (th.free && th.gain >= 1) || th.gain >= 2; });
+      pz.push({ id: bId + ":" + i, gameId: bId, fen: bFens[i - 1], side: side, bestUci: c.bestUci, bestSan: c.bestSan,
+        playedSan: bMoves[i - 1].san, loss: Math.round(c.loss), pB: c.pB, mate: mate, moveNo: moveNum(i), opp: f.opp, when: f.when,
+        line: lineText(bFens[i - 1], bestE && bestE.pv, 4),
+        theme: puzzleThemeFor(bFens[i - 1], bFens[i], c.bestUci, mate, gain, hung),
+        solved: false, attempts: 0 });
+    }
+  }
+  var wp = bEvals.map(function (e) { return winOf(e); });
+  var sz = Math.max(2, Math.min(8, Math.floor(wp.length / 10))), wins = [], k;
+  for (k = 0; k < sz - 2; k++) wins.push(wp.slice(0, sz));
+  for (k = 0; k + sz <= wp.length; k++) wins.push(wp.slice(k, k + sz));
+  var wts = wins.map(function (w) { return Math.max(0.5, Math.min(12, stdDev(w))); });
+  f.accuracy = gameAccuracy(list, wts);
+
+  // Opening info via FEN-based book
+  var ok = 0, opName = null;
+  if (bFens[0] === START_FEN) {
+    while (ok < Math.min(24, bMoves.length)) {
+      var bn = bookNameFor(bFens[0], bMoves, bFens, ok + 1);
+      if (!bn) break;
+      opName = bn; ok++;
+    }
+    var dev = (ok < bMoves.length && ok < 24) ? { n: moveNum(ok + 1), san: bMoves[ok].san, color: bMoves[ok].color } : null;
+    f.opening = { name: opName || ("Unlisted opening (1. " + bMoves[0].san + ")"), plies: ok, dev: dev };
+  } else {
+    f.opening = { name: "Custom start position", plies: 0, dev: null };
+  }
+  f.family = openingFamily(f.opening.name);
+  pz.sort(function (a, b) { return b.loss - a.loss; });
+  return { facts: f, puzzles: pz.slice(0, 4) };
+}
+
 async function coachRun() {
   var msg = $("coachMsg");
-  if (batchRunning) { batchCancel = true; stopAnalysis(); return; }
+  if (batchRunning) { batchCancel = true; cancelBatchEngine(); return; }
   var user = $("cUser").value.trim(), src = $("cSrc").value;
   if (!/^[A-Za-z0-9_-]{2,40}$/.test(user)) { msg.className = "msg err"; msg.textContent = "Enter your username first."; return; }
   if (!POOL.workers.length) { msg.className = "msg err"; msg.textContent = "The engine is still loading. Try again in a moment."; return; }
-  batchRunning = true; batchCancel = false; document.body.classList.add("busy");
+  batchRunning = true; batchCancel = false;
+  var dot = $("coachTabDot");
+  if (dot) dot.classList.add("on");
   $("bCoachRun").textContent = "Stop"; msg.className = "msg"; msg.textContent = "Fetching your games\u2026";
   var list = [];
   try {
@@ -3059,9 +3575,9 @@ async function coachRun() {
   } catch (e) {
     msg.className = "msg err";
     msg.textContent = formatImportError(e, src);
-    coachEnd(false); return;
+    coachEnd(); return;
   }
-  if (!list.length) { msg.textContent = "No recent games found for that username."; coachEnd(false); return; }
+  if (!list.length) { msg.textContent = "No recent games found for that username."; coachEnd(); return; }
   if (CD.user.toLowerCase() !== user.toLowerCase() || CD.src !== src) CD = { user: user, src: src, games: [], puzzles: [] };
   var depth = +$("cDepth").value, todo = [], have = 0;
   list.forEach(function (g) {
@@ -3074,12 +3590,10 @@ async function coachRun() {
   for (var k = 0; k < todo.length && !batchCancel; k++) {
     var g = todo[k];
     CPROG.k = k;
-    if (!setGame(g.pgn, false, true)) continue;
-    var ok = await analyseGame({ depth: depth, quiet: true, lite: true });
-    if (!ok) break;
-    var f = gameFacts(g.me, { when: g.when, result: g.result, kind: g.kind, url: g.url });
-    if (f && f.n) {
-      storeGame(f, makePuzzles(g.me, f)); done++;
+    var out = await analyseBatchGame(g.pgn, g.me, { when: g.when, result: g.result, kind: g.kind, url: g.url }, depth);
+    if (!out) continue;
+    if (out.facts && out.facts.n) {
+      storeGame(out.facts, out.puzzles); done++;
       renderCoach(); renderProgress(); renderRepertoire(); updatePzCount();
     }
   }
@@ -3088,7 +3602,7 @@ async function coachRun() {
   msg.textContent = cancelled
     ? "Stopped after " + done + " new game" + (done === 1 ? "" : "s") + ". What you have so far is shown below, and you can continue later."
     : (todo.length ? "Done: " + done + " new game" + (done === 1 ? "" : "s") + " analysed" : "Already up to date") + (have ? " (" + have + " already analysed before)." : ".");
-  coachEnd(true, list);
+  coachEnd();
 }
 
 /* =====================================================================
@@ -3355,7 +3869,13 @@ try {
 // Drag-and-drop + click-to-move on both main board and puzzle board
 attachBoardInput(
   $("board"),
-  function () { return { active: moves.length > 0, pos: vari ? vari.g : new Chess(fens[ply]), sel: pick.sq, targets: pick.targets }; },
+  function () {
+    if (typeof playMode !== "undefined" && playMode) {
+      var active = !playMode.thinking && !playMode.g.game_over() && playMode.g.turn() === playMode.userColor;
+      return { active: active, pos: playMode.g, sel: pick.sq, targets: pick.targets };
+    }
+    return { active: moves.length > 0, pos: vari ? vari.g : new Chess(fens[ply]), sel: pick.sq, targets: pick.targets };
+  },
   function (sq, targets) { pick = { sq: sq, targets: targets }; },
   function (from, to) { playUserMove(from, to); },
   function () { render(); }
@@ -3595,6 +4115,121 @@ $("bCopyPgn").onclick = async function () {
   }
 };
 
+/* =====================================================================
+   TABS (Review | Coach Maya), TIME-CONTROL FILTER & PLAY VS. COACH MAYA
+   ===================================================================== */
+var activeTab = "review";
+function switchTab(tab, updateHash) {
+  activeTab = (tab === "coach") ? "coach" : "review";
+  var isCoach = activeTab === "coach";
+  $("viewReview").classList.toggle("view-hidden", isCoach);
+  $("coachPanel").classList.toggle("view-hidden", !isCoach);
+  $("tabReview").classList.toggle("active", !isCoach);
+  $("tabCoach").classList.toggle("active", isCoach);
+  $("tabReview").setAttribute("aria-selected", !isCoach ? "true" : "false");
+  $("tabCoach").setAttribute("aria-selected", isCoach ? "true" : "false");
+  if (isCoach) { stopAutoplay(); renderCoachAll(); }
+  if (updateHash !== false && !location.hash.match(/^#g=/)) {
+    try { history.replaceState(null, "", isCoach ? "#coach" : location.pathname + location.search); } catch (e) {}
+  }
+}
+$("tabReview").onclick = function () { switchTab("review"); };
+$("tabCoach").onclick = function () { switchTab("coach"); };
+
+$("tcFilter").addEventListener("click", function (e) {
+  var btn = e.target.closest ? e.target.closest(".tc-pill") : null;
+  if (!btn) return;
+  coachTC = btn.dataset.tc || "all";
+  var pills = $("tcFilter").querySelectorAll(".tc-pill");
+  for (var i = 0; i < pills.length; i++) pills[i].classList.toggle("on", pills[i] === btn);
+  renderCoach(); renderProgress(); renderRepertoire();
+});
+
+var playMode = null;
+var SKILL_LABELS = { 0: "Beginner", 4: "Casual", 9: "Club", 14: "Strong", 20: "Max" };
+
+function startPlayVsCoach(fromCurrent) {
+  if (!POOL.workers.length) {
+    setNavNote("Engine is still loading. Try again in a moment.");
+    switchTab("review");
+    return;
+  }
+  stopAutoplay();
+  stopAnalysis(true);
+  closePromo();
+  var selSide = $("playSide").value;
+  var userColor = selSide === "r" ? (Math.random() < 0.5 ? "w" : "b") : selSide;
+  var skill = +$("playLevel").value;
+  var startFen = fromCurrent ? (vari ? vari.g.fen() : fens[ply]) : START_FEN;
+  var g = new Chess(startFen);
+  vari = null; clearPick(); setNavNote("");
+  playMode = {
+    g: g, startFen: startFen, userColor: userColor,
+    skill: skill, label: SKILL_LABELS[skill] || ("Skill " + skill),
+    thinking: false, gen: ++gameGen,
+    prevNames: { w: names.w, b: names.b }, prevElos: { w: elos.w, b: elos.b }, prevFlipped: flipped
+  };
+  flipped = userColor === "b";
+  names = userColor === "w" ? { w: "You", b: "Coach Maya" } : { w: "Coach Maya", b: "You" };
+  elos = { w: "", b: "" };
+  switchTab("review");
+  render();
+  if (g.turn() !== userColor && !g.game_over()) coachReplyMove();
+}
+
+function stopPlayVsCoach(skipReviewLoad) {
+  if (!playMode) return;
+  var pm = playMode;
+  playMode = null;
+  cancelEngine();
+  if (!skipReviewLoad && pm.g.history().length) {
+    var nw = pm.userColor === "w" ? "You" : "Coach Maya";
+    var nb = pm.userColor === "b" ? "You" : "Coach Maya";
+    var res = pm.g.in_checkmate() ? (pm.g.turn() === "w" ? "0-1" : "1-0") : pm.g.in_draw() ? "1/2-1/2" : "*";
+    var pgn = minimalFrom(nw, nb, "", "", res, pm.startFen, pm.g.history({ verbose: true }));
+    setGame(pgn, false);
+    flipped = pm.userColor === "b";
+    go(moves.length);
+  } else {
+    names = pm.prevNames; elos = pm.prevElos; flipped = pm.prevFlipped;
+    render();
+  }
+}
+
+function undoPlayMove() {
+  if (!playMode || playMode.thinking) return;
+  var g = playMode.g;
+  if (!g.history().length) return;
+  g.undo();
+  if (g.history().length && g.turn() !== playMode.userColor) g.undo();
+  clearPick();
+  render();
+}
+
+function coachReplyMove() {
+  if (!playMode) return;
+  var pm = playMode;
+  if (pm.g.game_over() || pm.g.turn() === pm.userColor) return;
+  pm.thinking = true;
+  render();
+  var fen = pm.g.fen();
+  var ms = pm.skill <= 4 ? 260 : pm.skill <= 9 ? 380 : 520;
+  enginePlayMove(fen, pm.skill, ms).then(function (r) {
+    if (playMode !== pm || pm.g.fen() !== fen) return;
+    pm.thinking = false;
+    if (r && r.best && r.best !== "(none)") {
+      pm.g.move({ from: r.best.slice(0, 2), to: r.best.slice(2, 4), promotion: r.best.length > 4 ? r.best[4] : undefined });
+    }
+    render();
+  });
+}
+
+$("bPlayNew").onclick = function () { startPlayVsCoach(false); };
+$("bPlayCurrent").onclick = function () { startPlayVsCoach(true); };
+$("bPlayFromHere").onclick = function () { startPlayVsCoach(true); };
+$("bPlayUndo").onclick = undoPlayMove;
+$("bPlayStop").onclick = function () { stopPlayVsCoach(false); };
+
 // A shared link carries the game after "#g=" (with optional "&p=" ply)
 var shared = null, sharedPly = 0;
 try {
@@ -3605,6 +4240,7 @@ try {
 renderSavedList();
 setGame(shared || SAMPLE, !!shared);
 if (shared && sharedPly > 0) go(sharedPly);
+if (!shared && location.hash === "#coach") switchTab("coach", false);
 startEngine();
 </script>
 </body>
