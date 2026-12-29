@@ -1,6 +1,6 @@
-var CACHE = "chess-review-v5";
+var CACHE = "chess-review-v6";
 var CORE = ["./", "index.html", "chess.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-            "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm"];
+            "coach-maya.jpg", "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
