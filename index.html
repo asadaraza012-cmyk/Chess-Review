@@ -404,60 +404,128 @@ input[type="text"] { flex: 1; min-width: 0; width: auto; }
 .play-bar-btns button { flex: none; padding: 4px 8px; font-size: .76rem; border-radius: 6px; }
 
 /* Coach Maya dedicated tab */
-.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .72rem; font-weight: 700; margin-left: 8px; vertical-align: middle; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; vertical-align: middle; flex: none; }
 .chip.strength { background: var(--c-best); color: #fff; }
 .chip.weak { background: var(--c-mistake); color: #16262b; }
-.chip.solid, .chip.nodata { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
-.skill { padding: 8px 0; border-bottom: 1px solid var(--line); }
-.skill small { display: block; color: var(--muted); margin-top: 2px; line-height: 1.4; }
-#coachOut h3 { margin: 14px 0 4px; }
-#coachOut ul, #coachOut ol { margin: 4px 0 8px 18px; padding: 0; line-height: 1.5; font-size: .9rem; }
-#coachOut p { font-size: .9rem; line-height: 1.5; margin: 6px 0; }
+.chip.solid, .chip.nodata { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); }
 .coachpanel { margin-top: 4px; }
 .coach-hero {
-  display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 16px; padding: 14px 18px; margin-bottom: 14px;
   border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
 }
 .coach-hero-av {
-  width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none;
+  width: 68px; height: 68px; border-radius: 50%; object-fit: cover; flex: none;
   border: 2.5px solid var(--c-brilliant); box-shadow: var(--shadow);
 }
 .coach-hero-meta { min-width: 0; flex: 1; }
-.coach-hero-meta h2 { margin: 0 0 3px; font-size: 1.25rem; }
+.coach-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.coach-hero-meta h2 { margin: 0 0 2px; font-size: 1.22rem; }
 .coach-hero-role { color: var(--c-brilliant); font-size: .8rem; font-weight: 700; margin: 0 0 4px; }
 .coach-hero-meta p.note { margin: 0; }
 .coach-card {
   padding: 14px 16px; margin-bottom: 14px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--line);
 }
-.coach-card h3 { margin: 0 0 6px; font-size: .96rem; }
+.coach-card h3 { margin: 0 0 8px; font-size: .96rem; }
 .coach-cards-top { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
-@media (min-width: 900px) { .coach-cards-top { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; } }
+@media (min-width: 900px) { .coach-cards-top { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; } }
 .coach-cards-top .coach-card { margin-bottom: 0; }
-.tc-pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 6px; }
+
+/* KPI summary strip */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  margin-bottom: 14px;
+}
+@media (min-width: 720px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi {
+  padding: 11px 13px; border-radius: 11px; background: var(--panel);
+  border: 1px solid var(--line); min-width: 0;
+}
+.kpi-lbl { font-size: .74rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.kpi-val { font-size: 1.35rem; font-weight: 800; line-height: 1.2; margin: 3px 0 2px; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Sub-tab + filter toolbar */
+.coach-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.subtabs {
+  display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); flex-wrap: wrap;
+}
+.subtab-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; font-size: .82rem; font-weight: 700;
+  background: transparent; color: var(--muted); border-radius: 7px; border: 0; cursor: pointer;
+}
+.subtab-btn:hover:not(.active) { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.subtab-btn.active { background: var(--btn); color: var(--btn-text); }
+.subtab-badge {
+  display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: .7rem; font-weight: 800;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.tc-pills { display: flex; gap: 5px; flex-wrap: wrap; margin: 0; }
 .tc-pill {
-  flex: none; padding: 5px 11px; font-size: .78rem; font-weight: 700;
+  flex: none; padding: 5px 10px; font-size: .76rem; font-weight: 700;
   border-radius: 999px; background: transparent; color: var(--muted);
   border: 1.5px solid var(--line); cursor: pointer;
 }
 .tc-pill:hover:not(.on) { color: var(--text); border-color: var(--text); background: var(--panel); }
 .tc-pill.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
-.cphead { font-size: 1.15rem; margin: 0 0 6px; }
-.coachgrid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
-@media (min-width: 900px) { .coachgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; } }
+
+/* Overview cards & skills grid */
+.overview-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .overview-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; } }
+.skill-list { display: flex; flex-direction: column; gap: 8px; }
+.skill-card {
+  padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  border: 1px solid var(--line); border-left-width: 4px;
+}
+.skill-card.st-strength { border-left-color: var(--c-best); }
+.skill-card.st-weak { border-left-color: var(--c-mistake); }
+.skill-card.st-solid { border-left-color: var(--muted); }
+.skill-card.st-nodata { border-left-color: var(--line); opacity: .82; }
+.skill-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.skill-top b { font-size: .9rem; }
+.skill-card small { display: block; color: var(--muted); font-size: .82rem; line-height: 1.42; }
+.advice-block {
+  padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--panel)); border: 1px solid var(--line);
+}
+.advice-block p { margin: 0 0 6px; font-size: .88rem; line-height: 1.45; }
+.advice-block ul, .plan-list { margin: 4px 0 0 18px; padding: 0; font-size: .86rem; line-height: 1.5; }
+.advice-block li, .plan-list li { margin-bottom: 4px; }
+
+/* Progress & Openings grid */
+.openings-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .openings-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; } }
+.rep-tables { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.rep-notes { margin: 10px 0 0 18px; padding: 0; font-size: .84rem; line-height: 1.5; color: var(--muted); }
+.rep-notes li { margin-bottom: 4px; }
+
+/* Dedicated Puzzle Trainer layout */
+.pz-wrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 820px) { .pz-wrap { grid-template-columns: minmax(300px, 410px) minmax(0, 1fr); gap: 22px; } }
+.pzbw { width: 100%; max-width: 410px; margin: 0; }
+.pz-side { display: flex; flex-direction: column; gap: 10px; }
+.pz-prompt { font-size: .95rem; line-height: 1.5; margin: 0; }
+.pz-prog-bar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
+.pz-prog-bar > span { display: block; height: 100%; background: var(--c-best); transition: width .3s ease; }
+
 #cprog { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; display: none; margin: 8px 0; }
 #cprogfill { height: 100%; width: 0; background: var(--arrow); transition: width .3s; }
-.pzbw { max-width: 420px; margin-bottom: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: .84rem; margin: 4px 0 8px; }
-th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 th { color: var(--muted); font-weight: 600; }
 #progInfo button { margin-top: 6px; }
-.cpright h3 { margin: 22px 0 6px; }
-.cpright h3:first-child { margin-top: 0; }
 @media (max-width: 600px) {
   .top { flex-wrap: wrap; gap: 8px; }
   .coach-hero { padding: 12px; gap: 12px; }
-  .coach-hero-av { width: 56px; height: 56px; }
+  .coach-hero-av { width: 54px; height: 54px; }
+  .coach-toolbar { gap: 8px; }
 }
 </style>
 </head>
@@ -747,23 +815,28 @@ th { color: var(--muted); font-weight: 600; }
 
   <section class="coachpanel view-hidden" id="coachPanel" role="tabpanel" aria-labelledby="tabCoach">
     <div class="coach-hero">
-      <img class="coach-hero-av" src="coach-maya.jpg" alt="Coach Maya, your chess coach" width="72" height="72">
+      <img class="coach-hero-av" src="coach-maya.jpg" alt="Coach Maya, your chess coach" width="68" height="68">
       <div class="coach-hero-meta">
-        <h2>Coach Maya</h2>
-        <p class="coach-hero-role">Your personal chess coach</p>
-        <p class="note">I study your recent games to spot patterns, track your progress, build custom puzzles from your own mistakes, and spar with you at your level — all privately in your browser.</p>
+        <div class="coach-hero-top">
+          <div>
+            <h2>Coach Maya</h2>
+            <p class="coach-hero-role">Your personal chess coach</p>
+          </div>
+          <button id="bCoachClear" class="ghost small">Clear coach data</button>
+        </div>
+        <p class="note">I study your recent games to spot strengths &amp; blind spots, track your opening results, build puzzles from your mistakes, and spar at your level — privately in your browser.</p>
       </div>
     </div>
 
     <div class="coach-cards-top">
       <div class="coach-card">
         <h3>Analyse your last 30 games</h3>
-        <p class="note" style="margin:0 0 8px">Runs quietly in the background — feel free to keep reviewing games on the Review tab while I work.</p>
+        <p class="note" style="margin:0 0 8px">Runs quietly in the background — feel free to keep using the Review tab while I work.</p>
         <div class="row">
           <select id="cSrc" aria-label="Site" style="width:40%"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select>
           <input type="text" id="cUser" placeholder="Your username" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Your username">
         </div>
-        <div class="row">
+        <div class="row" style="margin-bottom:0">
           <select id="cDepth" aria-label="How carefully to analyse" style="width:48%"><option value="10" selected>Fast (~5–12 min)</option><option value="13">Careful (slower)</option></select>
           <button id="bCoachRun">Analyse my last 30 games</button>
         </div>
@@ -788,45 +861,70 @@ th { color: var(--muted); font-weight: 600; }
             <option value="20">Full strength</option>
           </select>
         </div>
-        <div class="row">
+        <div class="row" style="margin-bottom:0">
           <button type="button" id="bPlayNew">Start new game</button>
           <button type="button" id="bPlayCurrent" class="ghost">From board position</button>
         </div>
       </div>
     </div>
 
-    <div class="tc-pills" id="tcFilter" role="group" aria-label="Filter Coach data by time control">
-      <button type="button" class="tc-pill on" data-tc="all">All</button>
-      <button type="button" class="tc-pill" data-tc="bullet">Bullet</button>
-      <button type="button" class="tc-pill" data-tc="blitz">Blitz</button>
-      <button type="button" class="tc-pill" data-tc="rapid">Rapid</button>
-      <button type="button" class="tc-pill" data-tc="classical">Classical</button>
+    <div id="coachKPIs" class="kpi-grid" style="display:none"></div>
+
+    <div class="coach-toolbar">
+      <div class="subtabs" role="tablist" aria-label="Coach sections">
+        <button type="button" id="cSubOverview" class="subtab-btn active" role="tab" aria-selected="true" data-csub="overview">Overview &amp; Plan</button>
+        <button type="button" id="cSubOpenings" class="subtab-btn" role="tab" aria-selected="false" data-csub="openings">Progress &amp; Openings</button>
+        <button type="button" id="cSubPuzzles" class="subtab-btn" role="tab" aria-selected="false" data-csub="puzzles">Mistake Puzzles <span id="pzBadge" class="subtab-badge" style="display:none">0</span></button>
+      </div>
+      <div class="tc-pills" id="tcFilter" role="group" aria-label="Filter Coach data by time control">
+        <button type="button" class="tc-pill on" data-tc="all">All</button>
+        <button type="button" class="tc-pill" data-tc="bullet">Bullet</button>
+        <button type="button" class="tc-pill" data-tc="blitz">Blitz</button>
+        <button type="button" class="tc-pill" data-tc="rapid">Rapid</button>
+        <button type="button" class="tc-pill" data-tc="classical">Classical</button>
+      </div>
     </div>
 
-    <div class="coachgrid">
-      <div class="cpleft"><div id="coachOut"></div></div>
-      <div class="cpright">
-        <h3>Progress over time</h3>
-        <svg id="progChart" viewBox="0 0 480 160" role="img" aria-label="Accuracy for each analysed game" style="display:none"></svg>
-        <div id="progInfo" class="note"></div>
-        <h3>Your openings</h3>
-        <div id="repOut"></div>
-        <h3>Practise your mistakes</h3>
-        <p id="pzEmpty" class="note">After your games are analysed, positions where you went wrong become puzzles here.</p>
-        <div id="pzMain" style="display:none">
-          <p id="pzTitle" style="margin:0 0 6px"></p>
-          <div class="bw pzbw"><div id="pzBoard"></div></div>
-          <p id="pzMsg" class="msg" style="min-height:3em"></p>
-          <div class="row">
-            <button id="pzHint" class="ghost">Hint</button>
-            <button id="pzShow" class="ghost">Show answer</button>
-            <button id="pzNext">Next puzzle</button>
-          </div>
-          <p id="pzCount" class="note"></p>
+    <div id="coachViewOverview" role="tabpanel" aria-labelledby="cSubOverview">
+      <div id="coachOut"></div>
+    </div>
+
+    <div id="coachViewOpenings" class="view-hidden" role="tabpanel" aria-labelledby="cSubOpenings">
+      <div class="openings-grid">
+        <div class="coach-card">
+          <h3>Progress over time</h3>
+          <svg id="progChart" viewBox="0 0 480 160" role="img" aria-label="Accuracy for each analysed game" style="display:none"></svg>
+          <div id="progInfo" class="note"></div>
+        </div>
+        <div class="coach-card">
+          <h3>Your openings</h3>
+          <div id="repOut"></div>
         </div>
       </div>
     </div>
-    <div class="row" style="margin-top:14px"><button id="bCoachClear" class="ghost small">Clear coach data</button></div>
+
+    <div id="coachViewPuzzles" class="view-hidden" role="tabpanel" aria-labelledby="cSubPuzzles">
+      <div class="coach-card">
+        <h3>Practise your mistakes</h3>
+        <p id="pzEmpty" class="note">After your games are analysed, positions where you went wrong become puzzles here.</p>
+        <div id="pzMain" style="display:none">
+          <div class="pz-wrap">
+            <div class="bw pzbw"><div id="pzBoard"></div></div>
+            <div class="pz-side">
+              <p id="pzTitle" class="pz-prompt"></p>
+              <p id="pzMsg" class="msg" style="min-height:3em;margin:0"></p>
+              <div class="row" style="margin:0">
+                <button id="pzHint" class="ghost">Hint</button>
+                <button id="pzShow" class="ghost">Show answer</button>
+                <button id="pzNext">Next puzzle</button>
+              </div>
+              <div class="pz-prog-bar"><span id="pzProgFill" style="width:0%"></span></div>
+              <p id="pzCount" class="note" style="margin:0"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -3157,43 +3255,89 @@ var ADVICE = {
 };
 
 
+function renderCoachKPIs(g, a) {
+  var box = $("coachKPIs");
+  if (!box) return;
+  if (!g.length) {
+    if (CD.games.length && coachTC !== "all") {
+      box.style.display = "grid";
+      box.innerHTML =
+        '<div class="kpi"><div class="kpi-lbl">Filtered Games</div><div class="kpi-val">0</div><div class="kpi-sub">No ' + esc(coachTC) + ' games</div></div>' +
+        '<div class="kpi"><div class="kpi-lbl">Avg Accuracy</div><div class="kpi-val">&mdash;</div><div class="kpi-sub">Switch filter</div></div>' +
+        '<div class="kpi"><div class="kpi-lbl">Blunders / Game</div><div class="kpi-val">&mdash;</div><div class="kpi-sub">Try "All"</div></div>' +
+        '<div class="kpi"><div class="kpi-lbl">Mistake Puzzles</div><div class="kpi-val">' + CD.puzzles.length + '</div><div class="kpi-sub">' + CD.puzzles.filter(function (p) { return p.solved; }).length + ' solved</div></div>';
+      return;
+    }
+    box.style.display = "none"; box.innerHTML = ""; return;
+  }
+  var won = g.filter(function (x) { return x.result === "Won"; }).length;
+  var lost = g.filter(function (x) { return x.result === "Lost"; }).length;
+  var drew = g.length - won - lost;
+  var bpg = (a.blunders / Math.max(1, g.length)).toFixed(1);
+  var mpg = (a.mistakes / Math.max(1, g.length)).toFixed(1);
+  var pzTotal = CD.puzzles.length, pzSolvedCount = CD.puzzles.filter(function (p) { return p.solved; }).length;
+  box.style.display = "grid";
+  box.innerHTML =
+    '<div class="kpi"><div class="kpi-lbl">Games (' + esc(coachTC === "all" ? "Latest" : capital(coachTC)) + ')</div><div class="kpi-val">' + g.length + '</div><div class="kpi-sub">' + won + 'W &middot; ' + drew + 'D &middot; ' + lost + 'L</div></div>' +
+    '<div class="kpi"><div class="kpi-lbl">Avg Accuracy</div><div class="kpi-val">' + a.accuracy.toFixed(0) + '%</div><div class="kpi-sub">&approx; ' + estRating(a.accuracy) + ' est. strength</div></div>' +
+    '<div class="kpi"><div class="kpi-lbl">Blunders / Game</div><div class="kpi-val">' + bpg + '</div><div class="kpi-sub">' + mpg + ' mistakes / game</div></div>' +
+    '<div class="kpi" style="cursor:pointer" data-jump-pz="1" title="Open Mistake Puzzles"><div class="kpi-lbl">Mistake Puzzles</div><div class="kpi-val">' + pzSolvedCount + ' / ' + pzTotal + '</div><div class="kpi-sub">' + (pzTotal ? 'Tap to practise &rarr;' : 'None yet') + '</div></div>';
+}
+
 function renderCoach() {
   var box = $("coachOut"), g = recent();
   if (!g.length) {
-    box.innerHTML = '<p class="note">Enter your username above and tap Analyse. When the games are done, your strengths, weak spots and a practice plan appear here.</p>';
+    renderCoachKPIs([], null);
+    var emptyText = (CD.games.length && coachTC !== "all")
+      ? 'No <b>' + esc(coachTC) + '</b> games in your recent batch. Pick another time control filter above.'
+      : 'Enter your username above and tap <b>Analyse my last 30 games</b>. Your skill breakdown, opening results, and custom mistake puzzles will organize here automatically.';
+    box.innerHTML = '<div class="coach-card"><h3>Ready when you are</h3><p class="note" style="margin:0">' + emptyText + '</p></div>';
     return;
   }
-  var a = aggregate(), S = skillList(a), html = "";
-  var won = g.filter(function (x) { return x.result === "Won"; }).length, lost = g.filter(function (x) { return x.result === "Lost"; }).length, drew = g.length - won - lost;
-  html += "<p><b>" + g.length + " game" + (g.length === 1 ? "" : "s") + " analysed</b> for " + esc(CD.user) + " (" + won + " won, " + drew + " drawn, " + lost + " lost). Average accuracy " +
-    a.accuracy.toFixed(0) + "%, roughly " + estRating(a.accuracy) + " strength. " +
-    (g.length < 10 ? "A small sample, so treat this as a first impression; more games make it more reliable." : "") + "</p>";
-  function skillRow(s, label) {
-    return '<div class="skill"><b>' + esc(s.name) + '</b><span class="chip ' + s.status + '">' + label + "</span><small>" + esc(s.evidence) + "</small></div>";
+  var a = aggregate(), S = skillList(a);
+  renderCoachKPIs(g, a);
+
+  function skillCard(s, label) {
+    return '<div class="skill-card st-' + s.status + '"><div class="skill-top"><b>' + esc(s.name) + '</b><span class="chip ' + s.status + '">' + label + '</span></div><small>' + esc(s.evidence) + '</small></div>';
   }
   var strong = S.filter(function (s) { return s.status === "strength"; });
   var weak = S.filter(function (s) { return s.status === "weak"; }).sort(function (x, y) { return y.severity - x.severity; });
   var solid = S.filter(function (s) { return s.status === "solid"; });
   var nod = S.filter(function (s) { return s.status === "nodata"; });
-  if (strong.length) html += "<h3>What you do well</h3>" + strong.map(function (s) { return skillRow(s, "Strength"); }).join("");
-  if (weak.length) html += "<h3>What needs work</h3>" + weak.map(function (s) { return skillRow(s, "Needs work"); }).join("");
-  if (solid.length) html += "<h3>Steady</h3>" + solid.map(function (s) { return skillRow(s, "Solid"); }).join("");
-  if (nod.length) html += "<h3>Not enough data yet</h3><p>" + nod.map(function (s) { return esc(s.name); }).join(", ") + ".</p>";
+
+  var skillsHtml = '<div class="coach-card"><h3>Skill breakdown</h3>';
+  if (g.length < 10) skillsHtml += '<p class="note" style="margin:0 0 10px">Sample of ' + g.length + ' game' + (g.length === 1 ? "" : "s") + ' for ' + esc(CD.user) + ' — more games make this assessment sharper.</p>';
+  else skillsHtml += '<p class="note" style="margin:0 0 10px">Based on ' + g.length + ' games for <b>' + esc(CD.user) + '</b>.</p>';
+  skillsHtml += '<div class="skill-list">';
+  weak.forEach(function (s) { skillsHtml += skillCard(s, "Needs work"); });
+  strong.forEach(function (s) { skillsHtml += skillCard(s, "Strength"); });
+  solid.forEach(function (s) { skillsHtml += skillCard(s, "Solid"); });
+  skillsHtml += '</div>';
+  if (nod.length) skillsHtml += '<p class="note" style="margin:10px 0 0"><b>Needs more data:</b> ' + nod.map(function (s) { return esc(s.name); }).join(", ") + '.</p>';
+  skillsHtml += '</div>';
+
+  var planHtml = '<div class="coach-card"><h3>Coach Maya\u2019s action plan</h3>';
   if (weak.length) {
-    html += "<h3>How to improve, step by step</h3>";
     weak.slice(0, 3).forEach(function (s) {
       var ad = ADVICE[s.key];
-      html += "<p><b>" + esc(s.name) + ".</b> " + esc(ad.why) + "</p><ul>" + ad.steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+      planHtml += '<div class="advice-block"><p><b>' + esc(s.name) + ':</b> ' + esc(ad.why) + '</p><ul>' +
+        ad.steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>';
     });
-    html += "<h3>Your 2-week plan</h3><ol>";
-    weak.slice(0, 2).forEach(function (s) { html += "<li>" + esc(ADVICE[s.key].daily) + "</li>"; });
-    html += "<li>Twice a week, open one of your losses in the viewer above, step to each mistake and use Try the better move. Write one sentence: what I missed and what I will check next time.</li>" +
-            "<li>Work through the puzzles made from your own mistakes (below), a few each day.</li>" +
-            "<li>After two weeks, analyse your latest games again and compare the progress chart.</li></ol>";
+    planHtml += '<h3 style="margin-top:12px">Your 2-week checklist</h3><ol class="plan-list">';
+    weak.slice(0, 2).forEach(function (s) { planHtml += "<li>" + esc(ADVICE[s.key].daily) + "</li>"; });
+    planHtml += '<li>Twice a week, open a loss on the Review tab, step to each mistake and use <b>Try the better move</b>.</li>' +
+      '<li>Solve a few <a href="#" data-jump-pz="1" style="color:inherit;font-weight:700">Mistake Puzzles</a> each day from your own games.</li>' +
+      '<li>After two weeks, re-run your last 30 games and check the <b>Progress &amp; Openings</b> tab.</li></ol>';
   } else {
-    html += "<h3>Your 2-week plan</h3><p>Nothing stands out as a clear weakness yet, which is a good sign. Keep improving: do 15 minutes of puzzles daily, review one loss a week with Try the better move, and analyse your latest games again in two weeks.</p>";
+    planHtml += '<div class="advice-block"><p><b>No major blind spots detected.</b> Your play is balanced across all measured areas.</p></div>' +
+      '<h3 style="margin-top:12px">Your 2-week checklist</h3><ol class="plan-list">' +
+      '<li>Do 15 minutes of tactical puzzles daily (plus your own <a href="#" data-jump-pz="1" style="color:inherit;font-weight:700">Mistake Puzzles</a>).</li>' +
+      '<li>Review one loss a week on the Review tab with <b>Try the better move</b>.</li>' +
+      '<li>Spar with <b>Play vs. Coach Maya</b> above to test new ideas, then re-scan in two weeks.</li></ol>';
   }
-  box.innerHTML = html;
+  planHtml += '</div>';
+
+  box.innerHTML = '<div class="overview-grid">' + skillsHtml + planHtml + '</div>';
 }
 
 /* ----- progress over time ----- */
@@ -3287,7 +3431,7 @@ function renderRepertoire() {
   }
   var unl = flat.reduce(function (s, o) { return s + (/^Unlisted/.test(o.name) ? o.t.n : 0); }, 0);
   if (unl >= 3) notes.push(unl + " of your games began with a line outside this tool\u2019s book. Choosing one standard setup and playing it every game will teach you its ideas much faster.");
-  box.innerHTML = html + (notes.length ? "<ul>" + notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "");
+  box.innerHTML = '<div class="rep-tables">' + html + '</div>' + (notes.length ? '<ul class="rep-notes">' + notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "");
 }
 
 /* ----- puzzles from your mistakes ----- */
@@ -3297,6 +3441,14 @@ function updatePzCount() {
   $("pzEmpty").style.display = n ? "none" : "block";
   $("pzMain").style.display = n ? "block" : "none";
   $("pzCount").textContent = n + " puzzle" + (n === 1 ? "" : "s") + " from your mistakes, " + s + " solved.";
+  var badge = $("pzBadge");
+  if (badge) { badge.textContent = n; badge.style.display = n ? "inline-block" : "none"; }
+  var fill = $("pzProgFill");
+  if (fill) fill.style.width = (n ? Math.round((s / n) * 100) : 0) + "%";
+  if (typeof renderCoachKPIs === "function" && $("coachKPIs") && $("coachKPIs").style.display !== "none") {
+    var g = recent();
+    if (g.length) renderCoachKPIs(g, aggregate());
+  }
 }
 function pzRefresh() {
   PZ.order = CD.puzzles.slice().sort(function (a, b) { return (a.solved ? 1 : 0) - (b.solved ? 1 : 0) || b.loss - a.loss; });
@@ -4162,6 +4314,27 @@ $("tcFilter").addEventListener("click", function (e) {
   var pills = $("tcFilter").querySelectorAll(".tc-pill");
   for (var i = 0; i < pills.length; i++) pills[i].classList.toggle("on", pills[i] === btn);
   renderCoach(); renderProgress(); renderRepertoire();
+});
+
+var coachSubtab = "overview";
+function switchCoachSubtab(sub) {
+  coachSubtab = (sub === "openings" || sub === "puzzles") ? sub : "overview";
+  $("coachViewOverview").classList.toggle("view-hidden", coachSubtab !== "overview");
+  $("coachViewOpenings").classList.toggle("view-hidden", coachSubtab !== "openings");
+  $("coachViewPuzzles").classList.toggle("view-hidden", coachSubtab !== "puzzles");
+  var btns = $("coachPanel").querySelectorAll(".subtab-btn");
+  for (var i = 0; i < btns.length; i++) {
+    var on = btns[i].dataset.csub === coachSubtab;
+    btns[i].classList.toggle("active", on);
+    btns[i].setAttribute("aria-selected", on ? "true" : "false");
+  }
+  if (coachSubtab === "puzzles" && PZ.order.length) pzDraw();
+}
+$("coachPanel").addEventListener("click", function (e) {
+  var subBtn = e.target.closest ? e.target.closest(".subtab-btn[data-csub]") : null;
+  if (subBtn) { switchCoachSubtab(subBtn.dataset.csub); return; }
+  var jump = e.target.closest ? e.target.closest("[data-jump-pz]") : null;
+  if (jump) { e.preventDefault(); switchCoachSubtab("puzzles"); }
 });
 
 var playMode = null;
